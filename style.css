@@ -1,0 +1,68 @@
+:root{
+  --bg:#eef1ef; --surface:#f8faf9; --ink:#1f2b2b; --muted:#5b6b68;
+  --line:#cfd8d4; --heather:#6b4a7a; --bracken:#9a6a22;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#161d1d;--surface:#1e2828;--ink:#e6ece9;--muted:#9bada8;--line:#334241;--heather:#b494c4;--bracken:#d4a257}
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:4rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.05rem/1.65 var(--serif)}
+a{color:var(--heather)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--bracken);outline-offset:2px}
+img{max-width:100%;height:auto;display:block}
+h1,h2,h3{line-height:1.15;font-weight:600}
+.wrap{max-width:46rem;margin:0 auto;padding:0 1.25rem}
+
+/* nav */
+.site-nav{border-bottom:1px solid var(--line);background:var(--surface)}
+.site-nav .wrap{display:flex;gap:1.5rem;align-items:baseline;padding-top:.9rem;padding-bottom:.9rem;flex-wrap:wrap}
+.site-nav .brand{font-size:1.15rem;font-weight:700;color:var(--ink);text-decoration:none;margin-right:auto}
+.site-nav a{font-family:var(--sans);font-size:.95rem;color:var(--muted);text-decoration:none}
+.site-nav a:hover,.site-nav a[aria-current="page"]{color:var(--heather);text-decoration:underline;text-underline-offset:.3em}
+
+/* home */
+.intro{padding:3rem 0 1.5rem}
+.intro h1{font-size:clamp(2.2rem,6vw,3.4rem);margin:0 0 .5rem;letter-spacing:-.01em}
+.intro p{color:var(--muted);max-width:34rem;margin:0}
+.totals{display:flex;gap:2rem;margin:1.5rem 0 0;font-family:var(--sans);flex-wrap:wrap}
+.totals div{border-left:3px solid var(--heather);padding-left:.75rem}
+.totals b{display:block;font-family:var(--serif);font-size:1.6rem}
+.totals span{font-size:.85rem;color:var(--muted)}
+
+.latest{margin:2rem 0;padding:1.25rem 1.5rem;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--bracken);border-radius:3px}
+.latest h2{margin:0 0 .25rem;font-size:1.5rem}
+.latest p{margin:.25rem 0;color:var(--muted)}
+
+.search{width:100%;padding:.7rem .9rem;font:1rem var(--sans);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:3px;margin:1rem 0}
+.walk-list{list-style:none;margin:0;padding:0}
+.walk-list li{border-top:1px solid var(--line)}
+.walk-list a{display:grid;grid-template-columns:5.5rem 1fr auto;gap:1rem;align-items:baseline;padding:.8rem .25rem;text-decoration:none;color:var(--ink)}
+.walk-list a:hover{background:var(--surface)}
+.walk-list .date{font-family:var(--sans);font-size:.85rem;color:var(--muted)}
+.walk-list .title{font-weight:600}
+.walk-list .dist{font-family:var(--sans);font-size:.9rem;color:var(--bracken);white-space:nowrap}
+.walk-list .where{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
+.empty{color:var(--muted);font-family:var(--sans)}
+@media(max-width:34rem){.walk-list a{grid-template-columns:1fr auto}.walk-list .date{grid-column:1/-1}}
+
+/* walk page */
+.walk-head{padding:2.5rem 0 1rem}
+.walk-head h1{font-size:clamp(1.9rem,5vw,2.8rem);margin:.2rem 0}
+.walk-head .sub{font-family:var(--sans);color:var(--muted);margin:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:1.5rem 0;font-family:var(--sans)}
+.stats div{background:var(--surface);padding:.75rem 1rem}
+.stats dt{font-size:.8rem;color:var(--muted)}
+.stats dd{margin:0;font-size:1.15rem;font-weight:600}
+.hero-photo{margin:1rem 0}
+.hero-photo img{width:100%;border-radius:3px}
+figcaption{font-family:var(--sans);font-size:.85rem;color:var(--muted);margin-top:.4rem}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.75rem;margin:1.5rem 0}
+.gallery img{aspect-ratio:4/3;object-fit:cover;width:100%;border-radius:3px}
+.walk-nav{display:flex;justify-content:space-between;gap:1rem;border-top:1px solid var(--line);margin:3rem 0 4rem;padding-top:1rem;font-family:var(--sans)}
+
+/* map page */
+.map-frame{width:100%;height:min(75vh,42rem);border:1px solid var(--line);border-radius:3px;background:var(--surface)}
+footer{border-top:1px solid var(--line);padding:1.5rem 0;color:var(--muted);font:.85rem var(--sans)}

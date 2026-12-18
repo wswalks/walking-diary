@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map | Walking Diary</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site-nav"><div class="wrap">
+  <a class="brand" href="index.html">Walking Diary</a>
+  <a href="index.html">Home</a>
+  <a href="map.html" aria-current="page">Map</a>
+</div></nav>
+
+<main class="wrap" style="max-width:70rem">
+  <header class="intro" style="padding-bottom:1rem">
+    <h1>Where I've walked</h1>
+  </header>
+
+  <!--
+    EDIT: replace the src below with YOUR uMap link.
+    In uMap: open your map > Share icon > "Embed and share this map"
+    > copy the iframe code, or just copy the URL from its src="..."
+  -->
+  <iframe class="map-frame"
+    title="Map of my walks"
+    src="https://umap.openstreetmap.fr/en/map/YOUR-MAP-NAME_12345?scrollWheelZoom=true&zoomControl=true&allowEdit=false&moreControl=true&searchControl=null&tilelayersControl=null&embedControl=null&datalayersControl=true&onLoadPanel=undefined&captionBar=false&captionMenus=true"
+    allowfullscreen loading="lazy"></iframe>
+
+  <p><a href="https://umap.openstreetmap.fr/en/map/YOUR-MAP-NAME_12345">Open the map full screen</a></p>
+</main>
+
+<footer><div class="wrap">Walking Diary</div></footer>
+</body>
+</html>
