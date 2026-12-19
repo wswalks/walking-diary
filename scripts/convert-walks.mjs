@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const INPUT_PATH = process.argv[2] || "Thursday Walks Spreadsheet.csv";
+const INPUT_PATH = process.argv[2] || "walks.csv";
 const OUTPUT_PATH = process.argv[3] || "walks.js";
 
 const MONTHS = {
