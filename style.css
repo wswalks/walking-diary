@@ -70,3 +70,32 @@ footer{border-top:1px solid var(--line);padding:1.5rem 0;color:var(--muted);font
 /* GPX download button */
 .download{display:inline-block;font-family:var(--sans);font-size:.95rem;font-weight:600;color:var(--surface);background:var(--heather);padding:.55rem 1rem;border-radius:3px;text-decoration:none}
 .download:hover{background:var(--bracken)}
+
+/* ---------------------------------------------------------------
+   WIDE WALK PAGES
+   Applies only to pages that have a main photo (.hero-photo), so the
+   home and map pages are unchanged. No edits needed to walk pages.
+   --------------------------------------------------------------- */
+body:has(.hero-photo) .wrap{max-width:76rem}
+
+@media (min-width:56rem){
+  /* 1. all stats boxes in one row */
+  body:has(.hero-photo) .stats{
+    grid-template-columns:none;
+    grid-auto-flow:column;
+    grid-auto-columns:1fr;
+  }
+  body:has(.hero-photo) .stats dd{white-space:nowrap}
+
+  /* 2. photo on the left, notes on the right */
+  body:has(.hero-photo) main.wrap{
+    display:grid;
+    grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);
+    column-gap:2.5rem;
+    align-items:start;
+  }
+  body:has(.hero-photo) main.wrap > *{grid-column:1 / -1}
+  body:has(.hero-photo) main.wrap > .hero-photo{grid-column:1;margin-top:0}
+  body:has(.hero-photo) main.wrap > article{grid-column:2}
+  body:has(.hero-photo) article h2{margin-top:0}
+}
