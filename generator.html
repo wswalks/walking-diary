@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Walk page generator | Walking Diary</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .gen{max-width:52rem}
+  .gen h1{font-size:2rem;margin:2rem 0 .25rem}
+  .gen .hint{color:var(--muted);font-family:var(--sans);font-size:.9rem;margin:.25rem 0 1rem}
+  fieldset{border:1px solid var(--line);background:var(--surface);border-radius:3px;margin:1.25rem 0;padding:1rem 1.25rem}
+  legend{font-family:var(--sans);font-weight:700;padding:0 .4rem}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.75rem 1rem}
+  label{display:block;font-family:var(--sans);font-size:.85rem;color:var(--muted);margin:.5rem 0 .2rem}
+  input,textarea{width:100%;padding:.6rem .7rem;font:1rem var(--sans);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:3px}
+  textarea{min-height:9rem;resize:vertical;line-height:1.5}
+  .check{display:flex;gap:.5rem;align-items:center;color:var(--ink);margin-top:.75rem}
+  .check input{width:auto}
+  .btns{display:flex;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
+  button{font:600 .95rem var(--sans);padding:.6rem 1.1rem;border-radius:3px;border:1px solid var(--heather);background:var(--heather);color:var(--surface);cursor:pointer}
+  button.secondary{background:transparent;color:var(--heather)}
+  #msg{font-family:var(--sans);color:#b3261e;min-height:1.4rem}
+  @media (prefers-color-scheme:dark){#msg{color:#f2a29b}}
+  #out{display:none}
+  #out textarea{font:.8rem/1.4 ui-monospace,Menlo,monospace;min-height:14rem;white-space:pre}
+  #out textarea.short{min-height:4.5rem}
+</style>
+</head>
+<body>
+<main class="wrap gen">
+  <h1>Walk page generator</h1>
+  <p class="hint">Fill in the form, press Generate, then copy or download the page. Nothing is saved or uploaded from here.</p>
+
+  <form id="f" autocomplete="off">
+    <fieldset><legend>The walk</legend>
+      <div class="row">
+        <div><label for="num">Walk number</label><input id="num" type="number" min="1" step="1" required></div>
+        <div><label for="date">Date</label><input id="date" type="date" required></div>
+      </div>
+      <label for="title">Walk title</label>
+      <input id="title" placeholder="Walk 1 - Auchinleck to Ochiltree" required>
+      <label for="place">Place (optional line under the title)</label>
+      <input id="place" placeholder="Auchinleck, East Ayrshire">
+    </fieldset>
+
+    <fieldset><legend>The numbers</legend>
+      <div class="row">
+        <div><label for="dist">Distance (miles)</label><input id="dist" type="number" step="0.01" min="0" inputmode="decimal"></div>
+        <div><label for="hrs">Time: hours</label><input id="hrs" type="number" min="0" step="1" inputmode="numeric"></div>
+        <div><label for="mins">Time: minutes</label><input id="mins" type="number" min="0" max="59" step="1" inputmode="numeric"></div>
+        <div><label for="ascent">Ascent (feet)</label><input id="ascent" type="number" min="0" step="1" inputmode="numeric"></div>
+        <div><label for="descent">Descent (feet)</label><input id="descent" type="number" min="0" step="1" inputmode="numeric"></div>
+        <div><label for="rating">Walk rating</label><input id="rating" type="number" min="0" step="1" inputmode="numeric"></div>
+        <div><label for="ratingText">Rating description</label><input id="ratingText" placeholder="Moderate"></div>
+      </div>
+      <label for="weather">Weather</label>
+      <input id="weather" placeholder="Drizzle, 56°F">
+    </fieldset>
+
+    <fieldset><legend>Photos and GPX</legend>
+      <p class="hint">Enter file names only. The files must already be in your repository, with matching capitals.</p>
+      <div class="row">
+        <div><label for="gpx">GPX file</label><input id="gpx"></div>
+        <div><label for="mainPhoto">Main photo</label><input id="mainPhoto"></div>
+      </div>
+      <label for="mainCaption">Main photo caption</label>
+      <input id="mainCaption" placeholder="Dumfries House.">
+      <label for="gallery">More photos (one per line, optional: file name | description)</label>
+      <textarea id="gallery" placeholder="walk-001-1.jpeg&#10;walk-001-2.jpeg | The Lugar Water"></textarea>
+    </fieldset>
+
+    <fieldset><legend>Notes</legend>
+      <label for="notes">Leave a blank line between paragraphs</label>
+      <textarea id="notes"></textarea>
+    </fieldset>
+
+    <label class="check"><input type="checkbox" id="noNext"> This is the latest walk, so leave out the "Next walk" link</label>
+
+    <div class="btns">
+      <button type="submit">Generate</button>
+      <button type="button" class="secondary" id="next">Start next walk</button>
+    </div>
+    <p id="msg" role="alert"></p>
+  </form>
+
+  <section id="out" aria-live="polite">
+    <h2 id="outTitle"></h2>
+    <p class="hint">1. Page file: upload this to the <b>walks</b> folder.</p>
+    <textarea id="html" readonly aria-label="Generated page"></textarea>
+    <div class="btns">
+      <button type="button" id="copyHtml">Copy page</button>
+      <button type="button" class="secondary" id="download">Download page</button>
+    </div>
+    <p class="hint">2. Add this line to <b>walks.js</b>, inside the list.</p>
+    <textarea id="line" class="short" readonly aria-label="Line for walks.js"></textarea>
+    <div class="btns"><button type="button" id="copyLine">Copy line</button></div>
+  </section>
+</main>
+
+<script>
+/* ---- Settings: change these if your folders or units differ ---- */
+const IMAGE_FOLDER = "Images";   // capital I, matching your repository
+const GPX_FOLDER   = "gpx";
+const DIST_UNIT    = "mi";
+const HEIGHT_UNIT  = "ft";
+const MAIN_PHOTO_EXT = "jpeg";   // used to pre-fill the main photo name
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const pad = n => String(n).padStart(3,"0");
+
+/* pre-fill GPX and main photo names from the walk number, until typed over */
+["gpx","mainPhoto"].forEach(id => $(id).addEventListener("input", e => e.target.dataset.touched = "1"));
+function autofill(){
+  const n = parseInt($("num").value,10);
+  if (!(n > 0)) return;
+  if (!$("gpx").dataset.touched)       $("gpx").value = `walk-${pad(n)}.gpx`;
+  if (!$("mainPhoto").dataset.touched) $("mainPhoto").value = `walk-${pad(n)}-main.${MAIN_PHOTO_EXT}`;
+}
+$("num").addEventListener("input", autofill);
+
+function longDate(iso){
+  const [y,m,d] = iso.split("-").map(Number);
+  return new Date(y, m-1, d).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
+}
+function feet(v){ const n = Number(v); return isNaN(n) ? v : n.toLocaleString("en-GB"); }
+
+function read(){
+  const v = id => $(id).value.trim();
+  const h = v("hrs"), m = v("mins");
+  let time = "";
+  if (h !== "" || m !== "") {
+    const hh = parseInt(h,10) || 0, mm = parseInt(m,10) || 0;
+    time = hh > 0 ? `${hh}h ${mm}m` : `${mm}m`;
+  }
+  return {
+    n: parseInt(v("num"),10), date: v("date"), title: v("title"), place: v("place"),
+    dist: v("dist"), time, ascent: v("ascent"), descent: v("descent"),
+    rating: v("rating"), ratingText: v("ratingText"), weather: v("weather"),
+    gpx: v("gpx"), main: v("mainPhoto"), caption: v("mainCaption"),
+    gallery: $("gallery").value.split("\n").map(s => s.trim()).filter(Boolean),
+    notes: $("notes").value.split(/\n\s*\n/).map(s => s.replace(/\s*\n\s*/g," ").trim()).filter(Boolean),
+    noNext: $("noNext").checked
+  };
+}
+
+function buildPage(d){
+  const stats = [];
+  if (d.dist)    stats.push(["Distance", `${esc(d.dist)} ${DIST_UNIT}`]);
+  if (d.time)    stats.push(["Time taken", esc(d.time)]);
+  if (d.ascent)  stats.push(["Ascent", `${esc(feet(d.ascent))} ${HEIGHT_UNIT}`]);
+  if (d.descent) stats.push(["Descent", `${esc(feet(d.descent))} ${HEIGHT_UNIT}`]);
+  if (d.rating || d.ratingText)
+    stats.push(["Walk rating", [d.rating && esc(d.rating), d.ratingText && esc(d.ratingText)].filter(Boolean).join(" &middot; ")]);
+  if (d.weather) stats.push(["Weather", esc(d.weather)]);
+
+  const p = []; // page pieces
+  p.push(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(d.title)} | Walking Diary</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="site-nav"><div class="wrap">
+  <a class="brand" href="../index.html">Walking Diary</a>
+  <a href="../index.html">Home</a>
+  <a href="../map.html">Map</a>
+</div></nav>
+
+<main class="wrap">
+  <header class="walk-head">
+    <p class="sub">${esc(longDate(d.date))}</p>
+    <h1>${esc(d.title)}</h1>${d.place ? `\n    <p class="sub">${esc(d.place)}</p>` : ""}
+  </header>`);
+
+  if (stats.length) p.push(`  <dl class="stats">\n${stats.map(([k,v]) => `    <div><dt>${k}</dt><dd>${v}</dd></div>`).join("\n")}\n  </dl>`);
+  if (d.gpx) p.push(`  <p><a class="download" href="../${GPX_FOLDER}/${esc(d.gpx)}" download>Download GPX</a></p>`);
+  if (d.main) p.push(`  <figure class="hero-photo">
+    <img src="../${IMAGE_FOLDER}/${esc(d.main)}" alt="${esc(d.caption || d.title)}" loading="lazy">${d.caption ? `\n    <figcaption>${esc(d.caption)}</figcaption>` : ""}
+  </figure>`);
+  if (d.notes.length) p.push(`  <article>\n    <h2>Notes</h2>\n${d.notes.map(t => `    <p>${esc(t)}</p>`).join("\n")}\n  </article>`);
+  if (d.gallery.length) p.push(`  <section class="gallery" aria-label="More photos">\n${d.gallery.map(line => {
+      const [f, alt] = line.split("|").map(s => s.trim());
+      return `    <img src="../${IMAGE_FOLDER}/${esc(f)}" alt="${esc(alt || d.title)}" loading="lazy">`;
+    }).join("\n")}\n  </section>`);
+
+  const links = [];
+  if (d.n > 1) links.push(`    <a href="walk-${pad(d.n-1)}.html">Previous walk</a>`);
+  if (!d.noNext) links.push(`    <a href="walk-${pad(d.n+1)}.html"${d.n === 1 ? ' style="margin-left:auto"' : ""}>Next walk</a>`);
+  if (links.length) p.push(`  <nav class="walk-nav" aria-label="Walk navigation">\n${links.join("\n")}\n  </nav>`);
+
+  p.push(`</main>
+
+<footer><div class="wrap">Walking Diary</div></footer>
+</body>
+</html>
+`);
+  return p.join("\n\n").replace(/<\/header>\n\n/,"</header>\n\n");
+}
+
+function buildLine(d){
+  const num = v => v === "" ? 0 : Number(v);
+  return `  { date:${JSON.stringify(d.date)}, title:${JSON.stringify(d.title)}, place:${JSON.stringify(d.place)}, ` +
+         `distance:${num(d.dist)}, time:${JSON.stringify(d.time)}, ascent:${num(d.ascent)}, descent:${num(d.descent)}, ` +
+         `rating:${d.rating === "" ? "null" : Number(d.rating)}, ratingText:${JSON.stringify(d.ratingText)}, ` +
+         `file:"walks/walk-${pad(d.n)}.html" },`;
+}
+
+let fileName = "";
+$("f").addEventListener("submit", e => {
+  e.preventDefault();
+  const d = read(), msg = $("msg");
+  if (!(d.n > 0))   { msg.textContent = "Please enter the walk number."; return; }
+  if (!d.date)      { msg.textContent = "Please choose the date."; return; }
+  if (!d.title)     { msg.textContent = "Please enter the walk title."; return; }
+  msg.textContent = "";
+  fileName = `walk-${pad(d.n)}.html`;
+  $("html").value = buildPage(d);
+  $("line").value = buildLine(d);
+  $("outTitle").textContent = `Created ${fileName}`;
+  $("out").style.display = "block";
+  $("out").scrollIntoView({behavior:"smooth"});
+});
+
+async function copy(ta, btn){
+  const old = btn.textContent;
+  try { await navigator.clipboard.writeText(ta.value); }
+  catch(err){ ta.select(); document.execCommand("copy"); }
+  btn.textContent = "Copied"; setTimeout(() => btn.textContent = old, 1500);
+}
+$("copyHtml").addEventListener("click", () => copy($("html"), $("copyHtml")));
+$("copyLine").addEventListener("click", () => copy($("line"), $("copyLine")));
+$("download").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([$("html").value], {type:"text/html"}));
+  a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+$("next").addEventListener("click", () => {
+  const n = (parseInt($("num").value,10) || 0) + 1;
+  $("f").reset();
+  ["gpx","mainPhoto"].forEach(id => delete $(id).dataset.touched);
+  $("num").value = n; autofill();
+  $("out").style.display = "none"; $("msg").textContent = "";
+  window.scrollTo({top:0,behavior:"smooth"});
+});
+</script>
+</body>
+</html>
