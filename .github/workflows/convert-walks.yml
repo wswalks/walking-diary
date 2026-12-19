@@ -1,0 +1,34 @@
+name: Convert Walks CSV
+
+on:
+  push:
+    paths:
+      - "data/walks.csv"
+      - "scripts/convert-walks.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Convert CSV to walks.js
+        run: node scripts/convert-walks.mjs data/walks.csv js/walks.js
+
+      - name: Commit updated walks.js
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add js/walks.js
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: update WALKS from CSV"
+            git push
+          fi
