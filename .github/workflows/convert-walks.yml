@@ -4,7 +4,7 @@ on:
   push:
     paths:
       - "data/walks.csv"
-      - "scripts/convert-walks.mjs"
+      - "scripts/convert-walk.mjs"
   workflow_dispatch:
 
 permissions:
