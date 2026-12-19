@@ -52,12 +52,18 @@
     el.innerHTML = `<p>Latest walk, ${fmt(w.date)}</p>
       <h2><a href="${w.file}">${w.title}</a></h2><p>${w.place} (${w.distance} ${UNIT}, ${w.time||""}${w.rating!=null ? ", rated " + w.rating + " " + w.ratingText : ""})</p>`;
   }
-
+function matches(w, query) {
+  const text = (w.title + " " + w.place + " " + (w.ratingText || "")).toLowerCase();
+  const words = text.split(/[^a-z0-9]+/);
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every(term =>
+    /^\d+$/.test(term) ? words.includes(term) : text.includes(term)
+  );
+}
   // list + search
   const list = document.getElementById("list"), none = document.getElementById("none");
   function render(filter="") {
     const f = filter.toLowerCase();
-    const rows = walks.filter(w => (w.title + " " + w.place + " " + (w.ratingText||"")).toLowerCase().includes(f));
+    const rows = walks.filter(w => matches(w, filter));
     list.innerHTML = rows.map(w =>
       `<li><a href="${w.file}"><span class="date">${fmt(w.date)}</span>
         <span class="title">${w.title}<span class="where">${w.place}</span>
