@@ -24,7 +24,7 @@
   <section class="latest" id="latest" hidden></section>
 
   <label for="q" class="empty">Search walks</label>
-  <input id="q" class="search" type="search" placeholder="Search by title or place">
+  <input id="q" class="search" type="search" placeholder="Search by title, place or rating (e.g. Moderate)">
   <ul class="walk-list" id="list"></ul>
   <p class="empty" id="none" hidden>No walks match that search.</p>
 </main>
@@ -39,26 +39,29 @@
 
   // totals
   const total = walks.reduce((s,w) => s + (w.distance||0), 0);
+  const totalAscent = walks.reduce((s,w) => s + (w.ascent||0), 0);
   document.getElementById("totals").innerHTML =
     `<div><b>${walks.length}</b><span>walks</span></div>` +
-    `<div><b>${total.toFixed(1)} ${UNIT}</b><span>walked in total</span></div>`;
+    `<div><b>${total.toFixed(1)} ${UNIT}</b><span>walked in total</span></div>` +
+    `<div><b>${totalAscent.toLocaleString("en-GB")} ft</b><span>total ascent</span></div>`;
 
   // latest walk
   if (walks.length) {
     const w = walks[0], el = document.getElementById("latest");
     el.hidden = false;
     el.innerHTML = `<p>Latest walk, ${fmt(w.date)}</p>
-      <h2><a href="${w.file}">${w.title}</a></h2><p>${w.place} (${w.distance} ${UNIT})</p>`;
+      <h2><a href="${w.file}">${w.title}</a></h2><p>${w.place} (${w.distance} ${UNIT}, ${w.time||""}${w.rating!=null ? ", rated " + w.rating + " " + w.ratingText : ""})</p>`;
   }
 
   // list + search
   const list = document.getElementById("list"), none = document.getElementById("none");
   function render(filter="") {
     const f = filter.toLowerCase();
-    const rows = walks.filter(w => (w.title + " " + w.place).toLowerCase().includes(f));
+    const rows = walks.filter(w => (w.title + " " + w.place + " " + (w.ratingText||"")).toLowerCase().includes(f));
     list.innerHTML = rows.map(w =>
       `<li><a href="${w.file}"><span class="date">${fmt(w.date)}</span>
-        <span class="title">${w.title}<span class="where">${w.place}</span></span>
+        <span class="title">${w.title}<span class="where">${w.place}</span>
+        <span class="where">${w.time||""}${w.rating!=null ? " · " + w.rating + " " + w.ratingText : ""}</span></span>
         <span class="dist">${w.distance} ${UNIT}</span></a></li>`).join("");
     none.hidden = rows.length > 0;
   }
