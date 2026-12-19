@@ -105,6 +105,16 @@ function formatWalkFile(rawNo) {
   return `walks/walk-${String(Number.parseInt(s, 10) || 0).padStart(3, "0")}.html`;
 }
 
+function formatWalkTitle(rawNo, rawTitle) {
+  const num = rawNo.trim();
+  const title = String(rawTitle || "").trim();
+  if (!title) return `Walk ${num}`;
+  const prefix = `Walk ${num} - `;
+  return title.toLowerCase().startsWith(prefix.toLowerCase())
+    ? title
+    : `${prefix}${title}`;
+}
+
 function escapeJs(str) {
   return String(str)
     .replace(/\\/g, "\\\\")
@@ -126,9 +136,11 @@ for (const cells of rows) {
   const noRaw = pick(rec, ["no", "walkno", "number"]);
   if (!/^\d+(\.\d+)?$/.test(noRaw)) continue;
 
+  const rawTitle = pick(rec, ["walk", "name", "walkdescription"]);
+
   const walk = {
     date: formatDate(pick(rec, ["date"])),
-    title: pick(rec, ["walk", "name", "walkdescription"]),
+    title: formatWalkTitle(noRaw, rawTitle),
     place: pick(rec, ["area", "place"]),
     distance: toNum(pick(rec, ["miles", "distance"])),
     time: formatDecimalHours(pick(rec, ["time", "timedecimal"])),
