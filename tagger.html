@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tag your walks | Walking Diary</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .tg{max-width:52rem}
+  .tg h1{font-size:2rem;margin:2rem 0 .25rem}
+  .hint{color:var(--muted);font-family:var(--sans);font-size:.9rem;margin:.25rem 0 1rem}
+  .bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:.75rem 0;border-bottom:1px solid var(--line);font-family:var(--sans)}
+  .bar .row{display:flex;gap:.75rem;flex-wrap:wrap;align-items:center}
+  .bar input[type=search],.bar input[type=text]{flex:1 1 12rem;padding:.55rem .7rem;font:1rem var(--sans);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:3px}
+  .bar label{display:flex;gap:.4rem;align-items:center;font-size:.9rem}
+  .progress{font-weight:600}
+  button{font:600 .9rem var(--sans);padding:.5rem 1rem;border-radius:3px;border:1px solid var(--heather);background:var(--heather);color:var(--surface);cursor:pointer}
+  button.secondary{background:transparent;color:var(--heather)}
+  .walk{border-bottom:1px solid var(--line);padding:.9rem 0}
+  .walk h2{font-size:1.05rem;margin:0}
+  .walk .meta{font-family:var(--sans);font-size:.85rem;color:var(--muted);margin:.1rem 0 .5rem}
+  .chips{display:flex;flex-wrap:wrap;gap:.45rem}
+  .chip{font:500 .9rem var(--sans);padding:.4rem .9rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink)}
+  .chip[aria-pressed="true"]{background:var(--heather);border-color:var(--heather);color:var(--surface)}
+  .out{margin:2rem 0 4rem}
+  .out textarea{width:100%;min-height:10rem;font:.75rem/1.4 ui-monospace,Menlo,monospace;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:.6rem}
+  #status{font-family:var(--sans);color:var(--muted);min-height:1.4rem}
+</style>
+</head>
+<body>
+<main class="wrap tg">
+  <h1>Tag your walks</h1>
+  <p class="hint">Tap a tag on each walk. Your choices are saved in this browser as you go, so you can stop and carry on later. When you want to publish them, use "Copy walks.js" or "Download walks.js" at the bottom and replace the file in your repository.</p>
+
+  <div class="bar">
+    <div class="row">
+      <span class="progress" id="progress"></span>
+      <label><input type="checkbox" id="untagged"> Untagged only</label>
+      <input type="search" id="q" placeholder="Search title or place" aria-label="Search walks">
+    </div>
+    <div class="row" style="margin-top:.6rem">
+      <input type="text" id="newTag" placeholder="Add another tag, e.g. river" aria-label="New tag name">
+      <button type="button" class="secondary" id="addTag">Add tag</button>
+    </div>
+  </div>
+
+  <div id="list"></div>
+
+  <section class="out">
+    <h2>Save your work</h2>
+    <p class="hint">This produces your full walks.js with the tags included. Upload it over the existing walks.js in your repository.</p>
+    <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin:.75rem 0">
+      <button type="button" id="copy">Copy walks.js</button>
+      <button type="button" class="secondary" id="download">Download walks.js</button>
+      <button type="button" class="secondary" id="reset">Clear saved progress</button>
+    </div>
+    <p id="status" role="status"></p>
+    <textarea id="preview" readonly aria-label="Updated walks.js"></textarea>
+  </section>
+</main>
+
+<script src="walks.js"></script>
+<script>
+const BASE_TAGS = ["coastal","hills","countryside","urban","moorland"];
+const KEY = "walkdiary-tagger-v1";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const clean = t => String(t).toLowerCase().trim();
+
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch(e) {}
+const state = saved.tags || {};          // walk file -> list of tags
+const extra = saved.extra || [];         // tags you added yourself
+WALKS.forEach(w => { if (!(w.file in state)) state[w.file] = [...new Set((w.tags || []).map(clean))].filter(Boolean); });
+
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify({tags:state, extra})); } catch(e) {} }
+
+function allTags(){
+  const found = new Set(BASE_TAGS.concat(extra));
+  WALKS.forEach(w => state[w.file].forEach(t => found.add(t)));
+  return [...found];
+}
+
+function updateProgress(){
+  const n = WALKS.filter(w => state[w.file].length).length;
+  $("progress").textContent = `Tagged ${n} of ${WALKS.length}`;
+}
+
+function chipsFor(w){
+  return allTags().map(t =>
+    `<button type="button" class="chip" data-t="${esc(t)}" aria-pressed="${state[w.file].includes(t)}">${esc(t)}</button>`).join("");
+}
+
+function render(){
+  const q = $("q").value.toLowerCase().trim(), only = $("untagged").checked;
+  const rows = WALKS.filter(w =>
+    (!only || !state[w.file].length) &&
+    (!q || (w.title + " " + w.place).toLowerCase().includes(q)));
+  $("list").innerHTML = rows.map(w =>
+    `<article class="walk" data-f="${esc(w.file)}">
+       <h2>${esc(w.title)}</h2>
+       <p class="meta">${esc(w.place || "")} &middot; ${w.distance} mi &middot; ${esc(w.ratingText || "")}</p>
+       <div class="chips">${chipsFor(w)}</div>
+     </article>`).join("") || `<p class="hint">No walks to show.</p>`;
+  updateProgress();
+  $("preview").value = serialize();
+}
+
+$("list").addEventListener("click", e => {
+  const b = e.target.closest("button.chip"); if (!b) return;
+  const f = b.closest("article").dataset.f, t = b.dataset.t, list = state[f];
+  const i = list.indexOf(t);
+  if (i >= 0) list.splice(i,1); else list.push(t);
+  b.setAttribute("aria-pressed", i < 0);
+  persist(); updateProgress(); $("preview").value = serialize();
+});
+$("q").addEventListener("input", render);
+$("untagged").addEventListener("change", render);
+$("addTag").addEventListener("click", () => {
+  const t = clean($("newTag").value);
+  if (t && !allTags().includes(t)) { extra.push(t); persist(); }
+  $("newTag").value = ""; render();
+});
+
+/* rebuild walks.js in the same layout as your existing file, with tags before "file" */
+function serialize(){
+  const lines = WALKS.map(w => {
+    const parts = [], tags = state[w.file];
+    Object.keys(w).forEach(k => {
+      if (k === "tags") return;
+      if (k === "file" && tags.length) parts.push(`tags:${JSON.stringify(tags)}`);
+      parts.push(`${k}:${JSON.stringify(w[k])}`);
+    });
+    if (!("file" in w) && tags.length) parts.push(`tags:${JSON.stringify(tags)}`);
+    return `  { ${parts.join(", ")} }`;
+  });
+  return `const WALKS = [\n${lines.join(",\n")}\n];\n`;
+}
+
+function say(m){ $("status").textContent = m; setTimeout(() => $("status").textContent = "", 2500); }
+$("copy").addEventListener("click", async () => {
+  const ta = $("preview"); ta.value = serialize();
+  try { await navigator.clipboard.writeText(ta.value); } catch(e) { ta.select(); document.execCommand("copy"); }
+  say("Copied. Paste it over the contents of walks.js.");
+});
+$("download").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([serialize()], {type:"text/javascript"}));
+  a.download = "walks.js"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("reset").addEventListener("click", () => {
+  if (!confirm("Clear everything saved in this browser? Tags already published in walks.js are kept.")) return;
+  try { localStorage.removeItem(KEY); } catch(e) {}
+  location.reload();
+});
+
+render();
+</script>
+</body>
+</html>
