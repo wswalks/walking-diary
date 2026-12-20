@@ -21,6 +21,8 @@
   .btns{display:flex;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
   button{font:600 .95rem var(--sans);padding:.6rem 1.1rem;border-radius:3px;border:1px solid var(--heather);background:var(--heather);color:var(--surface);cursor:pointer}
   button.secondary{background:transparent;color:var(--heather)}
+  .chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+  .chip{font:500 .8rem var(--sans);padding:.25rem .65rem;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);cursor:pointer}
   #msg{font-family:var(--sans);color:#b3261e;min-height:1.4rem}
   @media (prefers-color-scheme:dark){#msg{color:#f2a29b}}
   #out{display:none}
@@ -43,6 +45,9 @@
       <input id="title" placeholder="Walk 1 - Auchinleck to Ochiltree" required>
       <label for="place">Place (optional line under the title)</label>
       <input id="place" placeholder="Auchinleck, East Ayrshire">
+      <label for="tags">Tags (optional, separated by commas)</label>
+      <input id="tags" placeholder="coastal, woodland, castle">
+      <div class="chips" id="tagPick" aria-label="Existing tags, tap to add"></div>
     </fieldset>
 
     <fieldset><legend>The numbers</legend>
@@ -99,6 +104,7 @@
   </section>
 </main>
 
+<script src="walks.js"></script>
 <script>
 /* ---- Settings: change these if your folders or units differ ---- */
 const IMAGE_FOLDER = "Images";   // capital I, matching your repository
@@ -139,6 +145,7 @@ function read(){
     n: parseInt(v("num"),10), date: v("date"), title: v("title"), place: v("place"),
     dist: v("dist"), time, ascent: v("ascent"), descent: v("descent"),
     rating: v("rating"), ratingText: v("ratingText"), weather: v("weather"),
+    tags: [...new Set(v("tags").split(",").map(t => t.trim().toLowerCase()).filter(Boolean))],
     gpx: v("gpx"), main: v("mainPhoto"), caption: v("mainCaption"),
     gallery: $("gallery").value.split("\n").map(s => s.trim()).filter(Boolean),
     notes: $("notes").value.split(/\n\s*\n/).map(s => s.replace(/\s*\n\s*/g," ").trim()).filter(Boolean),
@@ -208,8 +215,24 @@ function buildLine(d){
   return `  { date:${JSON.stringify(d.date)}, title:${JSON.stringify(d.title)}, place:${JSON.stringify(d.place)}, ` +
          `distance:${num(d.dist)}, time:${JSON.stringify(d.time)}, ascent:${num(d.ascent)}, descent:${num(d.descent)}, ` +
          `rating:${d.rating === "" ? "null" : Number(d.rating)}, ratingText:${JSON.stringify(d.ratingText)}, ` +
+         (d.tags.length ? `tags:${JSON.stringify(d.tags)}, ` : "") +
          `file:"walks/walk-${pad(d.n)}.html" },`;
 }
+
+/* existing tags from walks.js, tap to add (keeps spelling consistent) */
+(function(){
+  if (typeof WALKS === "undefined") return;
+  const count = {};
+  WALKS.forEach(w => [...new Set((w.tags || []).map(t => String(t).toLowerCase().trim()))].filter(Boolean).forEach(t => count[t] = (count[t] || 0) + 1));
+  const tags = Object.keys(count).sort((a,b) => count[b] - count[a] || a.localeCompare(b));
+  $("tagPick").innerHTML = tags.map(t => `<button type="button" class="chip secondary" data-t="${esc(t)}">${esc(t)}</button>`).join("");
+  $("tagPick").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const cur = $("tags").value.split(",").map(x => x.trim()).filter(Boolean);
+    if (!cur.includes(b.dataset.t)) cur.push(b.dataset.t);
+    $("tags").value = cur.join(", ");
+  });
+})();
 
 let fileName = "";
 $("f").addEventListener("submit", e => {

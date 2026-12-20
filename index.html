@@ -18,6 +18,13 @@
   .years button.yr{font:600 .95rem var(--sans);color:var(--heather);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:.25em}
   .years tr.on td{background:var(--bg)}
   .years tr.on button.yr{color:var(--ink)}
+  .tagbar{margin:1.5rem 0 .5rem}
+  .tagbar h2{font-size:1.1rem;margin:0 0 .5rem}
+  .chips{display:flex;flex-wrap:wrap;gap:.5rem}
+  .chip{font:500 .85rem var(--sans);padding:.3rem .75rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer}
+  .chip span{color:var(--muted);margin-left:.35rem}
+  .chip[aria-pressed="true"]{background:var(--heather);border-color:var(--heather);color:var(--surface)}
+  .chip[aria-pressed="true"] span{color:inherit}
   .filter-note{font-family:var(--sans);font-size:.9rem;color:var(--muted);margin:.5rem 0 0}
   .filter-note button{font:inherit;color:var(--heather);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
 </style>
@@ -45,10 +52,16 @@
     <p class="filter-note" id="filterNote" hidden></p>
   </section>
 
+  <section class="tagbar" id="tagbar" hidden>
+    <h2>Tags</h2>
+    <div class="chips" id="chips"></div>
+    <p class="filter-note" id="tagNote" hidden></p>
+  </section>
+
   <section class="latest" id="latest" hidden></section>
 
   <label for="q" class="empty">Search walks</label>
-  <input id="q" class="search" type="search" placeholder="Search by title, place or rating (e.g. Moderate)">
+  <input id="q" class="search" type="search" placeholder="Search by title, place, rating or tag">
   <ul class="walk-list" id="list"></ul>
   <p class="empty" id="none" hidden>No walks match that search.</p>
 </main>
@@ -62,6 +75,8 @@
   const walks = [...WALKS].sort((a,b) => b.date.localeCompare(a.date));
   const fmt = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
   const num = n => n.toLocaleString("en-GB");
+  const esc = t => String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+  const tagsOf = w => [...new Set((w.tags || []).map(t => String(t).toLowerCase().trim()).filter(Boolean))];
 
   // "4h 8m" or "45m" -> minutes
   function mins(t){
@@ -71,11 +86,16 @@
   }
   const hm = total => `${Math.floor(total/60)}h ${total % 60}m`;
 
+  // Walks numbered with a decimal (e.g. "Walk 186.5") are solo walks;
+  // the headline count is the whole-numbered walks, with the overall total in brackets.
+  const soloWalks = walks.filter(w => /^\s*walk\s+\d+\.\d+/i.test(w.title)).length;
+  const withBuddy = walks.length - soloWalks;
+
   // overall totals
   const total = walks.reduce((s,w) => s + (w.distance||0), 0);
   const totalAscent = walks.reduce((s,w) => s + (w.ascent||0), 0);
   document.getElementById("totals").innerHTML =
-    `<div><b>${walks.length}</b><span>walks</span></div>` +
+    `<div><b>${withBuddy}</b><span>walks (${walks.length})</span></div>` +
     `<div><b>${total.toFixed(1)} ${UNIT}</b><span>walked in total</span></div>` +
     `<div><b>${num(totalAscent)} ${HEIGHT}</b><span>total ascent</span></div>`;
 
@@ -110,6 +130,30 @@
     renderYears(); render(document.getElementById("q").value);
   });
 
+  // tags
+  const tagCount = {};
+  walks.forEach(w => tagsOf(w).forEach(t => tagCount[t] = (tagCount[t] || 0) + 1));
+  const allTags = Object.keys(tagCount).sort((a,b) => tagCount[b] - tagCount[a] || a.localeCompare(b));
+  const activeTags = new Set();
+
+  function renderTags(){
+    if (!allTags.length) return;
+    document.getElementById("tagbar").hidden = false;
+    document.getElementById("chips").innerHTML = allTags.map(t =>
+      `<button class="chip" data-tag="${esc(t)}" aria-pressed="${activeTags.has(t)}">${esc(t)}<span>${tagCount[t]}</span></button>`).join("");
+    const note = document.getElementById("tagNote");
+    note.hidden = !activeTags.size;
+    note.innerHTML = activeTags.size ? `Showing walks tagged ${[...activeTags].map(esc).join(" and ")}. <button id="clearTags">Clear tags</button>` : "";
+  }
+  document.getElementById("tagbar").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.id === "clearTags") activeTags.clear();
+    else if (activeTags.has(b.dataset.tag)) activeTags.delete(b.dataset.tag);
+    else activeTags.add(b.dataset.tag);
+    renderTags(); render(document.getElementById("q").value);
+  });
+
   // latest walk
   if (walks.length) {
     const w = walks[0], el = document.getElementById("latest");
@@ -120,7 +164,7 @@
 
   // search: numbers match whole numbers only, text matches partial words
   function matches(w, query){
-    const text = (w.title + " " + w.place + " " + (w.ratingText || "")).toLowerCase();
+    const text = (w.title + " " + w.place + " " + (w.ratingText || "") + " " + tagsOf(w).join(" ")).toLowerCase();
     const words = text.split(/[^a-z0-9]+/);
     return query.toLowerCase().split(/\s+/).filter(Boolean).every(term =>
       /^\d+$/.test(term) ? words.includes(term) : text.includes(term)
@@ -130,16 +174,20 @@
   // list
   const list = document.getElementById("list"), none = document.getElementById("none");
   function render(filter = ""){
-    const rows = walks.filter(w => (!yearFilter || w.date.startsWith(yearFilter)) && matches(w, filter));
+    const rows = walks.filter(w =>
+      (!yearFilter || w.date.startsWith(yearFilter)) &&
+      [...activeTags].every(t => tagsOf(w).includes(t)) &&
+      matches(w, filter));
     list.innerHTML = rows.map(w =>
       `<li><a href="${w.file}"><span class="date">${fmt(w.date)}</span>
         <span class="title">${w.title}<span class="where">${w.place}</span>
-        <span class="where">${w.time||""}${w.rating!=null ? " · " + w.rating + " " + w.ratingText : ""}</span></span>
+        <span class="where">${w.time||""}${w.rating!=null ? " · " + w.rating + " " + w.ratingText : ""}</span>${tagsOf(w).length ? `<span class="where">${tagsOf(w).map(esc).join(" · ")}</span>` : ""}</span>
         <span class="dist">${w.distance} ${UNIT}</span></a></li>`).join("");
     none.hidden = rows.length > 0;
   }
   document.getElementById("q").addEventListener("input", e => render(e.target.value));
   renderYears();
+  renderTags();
   render();
 </script>
 </body>
