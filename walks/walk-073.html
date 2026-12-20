@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walk 73 - Dean Castle, Craufurdland, Bringan | Walking Diary</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="site-nav"><div class="wrap">
+  <a class="brand" href="../index.html">Walking Diary</a>
+  <a href="../index.html">Home</a>
+  <a href="../map.html">Map</a>
+</div></nav>
+
+<main class="wrap">
+  <header class="walk-head">
+    <p class="sub">8 December 2022</p>
+    <h1>Walk 73 - Dean Castle, Craufurdland, Bringan</h1>
+    <p class="sub">Kilmarnock, East Ayrshire</p>
+  </header>
+
+  <dl class="stats">
+    <div><dt>Distance</dt><dd>5.91 mi</dd></div>
+    <div><dt>Time taken</dt><dd>2h 26m</dd></div>
+    <div><dt>Ascent</dt><dd>207 ft</dd></div>
+    <div><dt>Descent</dt><dd>207 ft</dd></div>
+    <div><dt>Walk rating</dt><dd>49 &middot; Easiest</dd></div>
+    <div><dt>Weather</dt><dd>Fair · High 35°F / Low 26°F Precipitation: 0.00 in Wind: up to 6 mph (gusts 8 mph) from NE</dd></div>
+  </dl>
+
+  <p><a class="download" href="../gpx/walk-073.gpx" download>Download GPX</a></p>
+
+  <figure class="hero-photo">
+    <img src="../Images/walk-073-main.jpeg" alt="View near Craufurdland Castle" loading="lazy">
+    <figcaption>View near Craufurdland Castle</figcaption>
+  </figure>
+
+  <article>
+    <h2>Notes</h2>
+    <p>Walk begins at car park in Dean Castle country park. Walk round right side of castle, cross bridge, turn left to walk along riverside path. At the road, turn right uphill to pass Assloss. Turn left at the road junction, then right at the next turning. In Craufurdland estate turn right up West Drive, then sharp left before the approach to the castle, through the woods, then right along the path through the woodland to come out on East Drive just before Lairds Table.  Continue to the gatehouse to turn right on Waterslap, the right after the bridge to follow the path along through the woods and over the fields, keeping the river on your right till you reach the minor road. Turn right and cross the footbridge at the Ford onto Meikle Road then onto Assloss Road to return to Dean Castle country park.</p>
+  </article>
+
+  <section class="gallery" aria-label="More photos">
+    <img src="../Images/walk-073-1.jpeg" alt="Walk 73 - Dean Castle, Craufurdland, Bringan" loading="lazy">
+    <img src="../Images/walk-073-2.jpeg" alt="Walk 73 - Dean Castle, Craufurdland, Bringan" loading="lazy">
+  </section>
+
+  <nav class="walk-nav" id="walkNav" aria-label="Walk navigation" style="display:none">
+    <a id="prevWalk" href="#">Previous walk</a>
+    <a id="nextWalk" href="#" style="margin-left:auto">Next walk</a>
+  </nav>
+
+</main>
+
+<footer><div class="wrap">Walking Diary</div></footer>
+
+<script src="../walks.js"></script>
+<script>
+/* Previous/Next links are worked out from walks.js, in date order, so they
+   always follow your real sequence, including solo walks such as 186.5. */
+(function () {
+  var base = function (p) { return p.split("/").pop().replace(/\.html$/, ""); };
+  var here = base(location.pathname);
+  var list = WALKS.slice().sort(function (a, b) {
+    return a.date.localeCompare(b.date) || base(a.file).localeCompare(base(b.file));
+  });
+  var i = -1;
+  for (var k = 0; k < list.length; k++) { if (base(list[k].file) === here) { i = k; break; } }
+  if (i < 0) return;
+  var prev = list[i - 1], next = list[i + 1];
+  var a = document.getElementById("prevWalk"), b = document.getElementById("nextWalk");
+  if (prev) { a.href = "../" + prev.file; a.title = prev.title; } else { a.remove(); }
+  if (next) { b.href = "../" + next.file; b.title = next.title; } else { b.remove(); }
+  if (prev || next) document.getElementById("walkNav").style.display = "flex";
+})();
+</script>
+</body>
+</html>
