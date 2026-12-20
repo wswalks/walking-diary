@@ -40,6 +40,7 @@
       display: none;
     }
     .summary { font-size: 1.35rem; font-weight: 700; margin: 0.25rem 0; }
+    .meta { margin-top: 0.35rem; color: #333; }
     .error { color: #b3261e; }
   </style>
 </head>
@@ -71,6 +72,18 @@
       return "Fair";
     }
 
+    function degreesToCompass(deg) {
+      if (deg === null || deg === undefined || Number.isNaN(deg)) return "";
+      const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      return dirs[Math.round(deg / 45) % 8];
+    }
+
+    function windLabel(gustMph) {
+      if (gustMph >= 40) return "Very windy";
+      if (gustMph >= 25) return "Breezy";
+      return "";
+    }
+
     btn.addEventListener("click", async () => {
       const place = document.getElementById("place").value.trim();
       const date = document.getElementById("date").value;
@@ -97,13 +110,13 @@
         const loc = geoData.results[0];
         const label = [loc.name, loc.admin1, loc.country].filter(Boolean).join(", ");
 
-        // 2. Fetch historical daily weather in Fahrenheit
+        // 2. Fetch historical daily weather in Fahrenheit and mph
         const wxRes = await fetch(
           `https://archive-api.open-meteo.com/v1/archive` +
           `?latitude=${loc.latitude}&longitude=${loc.longitude}` +
           `&start_date=${date}&end_date=${date}` +
-          `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code` +
-          `&temperature_unit=fahrenheit&timezone=auto`
+          `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant` +
+          `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`
         );
         const wxData = await wxRes.json();
         if (!wxData.daily || wxData.daily.temperature_2m_max[0] === null) {
@@ -114,12 +127,19 @@
         const minF = Math.round(wxData.daily.temperature_2m_min[0]);
         const precip = wxData.daily.precipitation_sum[0] ?? 0;
         const code = wxData.daily.weather_code[0] ?? 0;
+        const windMax = Math.round(wxData.daily.wind_speed_10m_max[0] ?? 0);
+        const gustMax = Math.round(wxData.daily.wind_gusts_10m_max[0] ?? 0);
+        const windDir = degreesToCompass(wxData.daily.wind_direction_10m_dominant[0]);
+
         const condition = simplifyCondition(code, precip);
+        const windNote = windLabel(gustMax);
+        const headline = windNote ? `${condition} · ${windNote}` : condition;
 
         resultEl.innerHTML = `
           <div><strong>${label}</strong> — ${date}</div>
-          <div class="summary">${condition} · High ${maxF}°F / Low ${minF}°F</div>
-          <div>Precipitation: ${precip} mm</div>
+          <div class="summary">${headline} · High ${maxF}°F / Low ${minF}°F</div>
+          <div class="meta">Precipitation: ${precip} mm</div>
+          <div class="meta">Wind: up to ${windMax} mph (gusts ${gustMax} mph)${windDir ? ` from ${windDir}` : ""}</div>
         `;
       } catch (err) {
         resultEl.innerHTML = `<span class="error">${err.message}</span>`;
