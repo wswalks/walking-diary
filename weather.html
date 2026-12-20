@@ -102,6 +102,7 @@
         const geoRes = await fetch(
           `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&count=1&language=en&format=json`
         );
+        if (!geoRes.ok) throw new Error(`Geocoding error (HTTP ${geoRes.status})`);
         const geoData = await geoRes.json();
         if (!geoData.results || geoData.results.length === 0) {
           throw new Error(`Could not find "${place}". Try adding a country or region.`);
@@ -110,22 +111,26 @@
         const loc = geoData.results[0];
         const label = [loc.name, loc.admin1, loc.country].filter(Boolean).join(", ");
 
-        // 2. Fetch historical daily weather in Fahrenheit, mph, and inches
+        // 2. Fetch historical daily weather in Fahrenheit and mph (mm converted to inches)
         const wxRes = await fetch(
           `https://archive-api.open-meteo.com/v1/archive` +
           `?latitude=${loc.latitude}&longitude=${loc.longitude}` +
           `&start_date=${date}&end_date=${date}` +
           `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant` +
-          `&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto`
+          `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`
         );
         const wxData = await wxRes.json();
+        if (!wxRes.ok || wxData.error) {
+          throw new Error(wxData.reason || `Weather API error (HTTP ${wxRes.status})`);
+        }
         if (!wxData.daily || wxData.daily.temperature_2m_max[0] === null) {
           throw new Error("No archive data available for that date yet (try a few days earlier).");
         }
 
         const maxF = Math.round(wxData.daily.temperature_2m_max[0]);
         const minF = Math.round(wxData.daily.temperature_2m_min[0]);
-        const precipIn = Number(wxData.daily.precipitation_sum[0] ?? 0);
+        const precipMm = Number(wxData.daily.precipitation_sum[0] ?? 0);
+        const precipIn = precipMm / 25.4;
         const code = wxData.daily.weather_code[0] ?? 0;
         const windMax = Math.round(wxData.daily.wind_speed_10m_max[0] ?? 0);
         const gustMax = Math.round(wxData.daily.wind_gusts_10m_max[0] ?? 0);
@@ -133,7 +138,20 @@
 
         const condition = simplifyCondition(code, precipIn);
         const windNote = windLabel(gustMax);
-        const headline = windNote ? `${condition} ·${windNote}` : condition;
+        const headline = windNote ? `${condition} · ${windNote}` : condition;
 
         resultEl.innerHTML = `
-          <div><strong>${label}</strong> —${
+          <div><strong>${label}</strong> — ${date}</div>
+          <div class="summary">${headline} · High ${maxF}°F / Low ${minF}°F</div>
+          <div class="meta">Precipitation: ${precipIn.toFixed(2)} in</div>
+          <div class="meta">Wind: up to ${windMax} mph (gusts ${gustMax} mph)${windDir ? ` from ${windDir}` : ""}</div>
+        `;
+      } catch (err) {
+        resultEl.innerHTML = `<span class="error">${err.message}</span>`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
