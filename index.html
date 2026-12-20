@@ -6,6 +6,21 @@
 <title>My Walking Diary</title>
 <meta name="description" content="A diary of every walk I take.">
 <link rel="stylesheet" href="style.css">
+<style>
+  .years{margin:2rem 0 1rem}
+  .years h2{font-size:1.3rem;margin:0 0 .5rem}
+  .years .scroll{overflow-x:auto}
+  .years table{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:.95rem;background:var(--surface);border:1px solid var(--line)}
+  .years th,.years td{padding:.55rem .8rem;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  .years th:first-child,.years td:first-child{text-align:left}
+  .years th{font-size:.8rem;font-weight:600;color:var(--muted)}
+  .years tr:last-child td{border-bottom:0}
+  .years button.yr{font:600 .95rem var(--sans);color:var(--heather);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:.25em}
+  .years tr.on td{background:var(--bg)}
+  .years tr.on button.yr{color:var(--ink)}
+  .filter-note{font-family:var(--sans);font-size:.9rem;color:var(--muted);margin:.5rem 0 0}
+  .filter-note button{font:inherit;color:var(--heather);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+</style>
 </head>
 <body>
 <nav class="site-nav"><div class="wrap">
@@ -21,6 +36,15 @@
     <div class="totals" id="totals"></div>
   </header>
 
+  <section class="years" id="years" hidden>
+    <h2>Year by year</h2>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Year</th><th scope="col">Walks</th><th scope="col">Distance</th><th scope="col">Ascent</th><th scope="col">Time</th></tr></thead>
+      <tbody id="yearRows"></tbody>
+    </table></div>
+    <p class="filter-note" id="filterNote" hidden></p>
+  </section>
+
   <section class="latest" id="latest" hidden></section>
 
   <label for="q" class="empty">Search walks</label>
@@ -33,17 +57,58 @@
 
 <script src="walks.js"></script>
 <script>
-  const UNIT = "mi"; // change to "km" if you record kilometres
+  const UNIT = "mi";   // change to "km" if you record kilometres
+  const HEIGHT = "ft";
   const walks = [...WALKS].sort((a,b) => b.date.localeCompare(a.date));
   const fmt = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+  const num = n => n.toLocaleString("en-GB");
 
-  // totals
+  // "4h 8m" or "45m" -> minutes
+  function mins(t){
+    if (!t) return 0;
+    const h = /(\d+)\s*h/i.exec(t), m = /(\d+)\s*m/i.exec(t);
+    return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0);
+  }
+  const hm = total => `${Math.floor(total/60)}h ${total % 60}m`;
+
+  // overall totals
   const total = walks.reduce((s,w) => s + (w.distance||0), 0);
   const totalAscent = walks.reduce((s,w) => s + (w.ascent||0), 0);
   document.getElementById("totals").innerHTML =
     `<div><b>${walks.length}</b><span>walks</span></div>` +
     `<div><b>${total.toFixed(1)} ${UNIT}</b><span>walked in total</span></div>` +
-    `<div><b>${totalAscent.toLocaleString("en-GB")} ft</b><span>total ascent</span></div>`;
+    `<div><b>${num(totalAscent)} ${HEIGHT}</b><span>total ascent</span></div>`;
+
+  // yearly totals
+  const byYear = {};
+  walks.forEach(w => {
+    const y = w.date.slice(0,4);
+    const t = byYear[y] || (byYear[y] = {walks:0, dist:0, ascent:0, mins:0});
+    t.walks++; t.dist += w.distance||0; t.ascent += w.ascent||0; t.mins += mins(w.time);
+  });
+  const years = Object.keys(byYear).sort((a,b) => b - a);
+  let yearFilter = "";
+
+  function renderYears(){
+    if (!years.length) return;
+    document.getElementById("years").hidden = false;
+    document.getElementById("yearRows").innerHTML = years.map(y => {
+      const t = byYear[y];
+      return `<tr class="${y === yearFilter ? "on" : ""}">
+        <td><button class="yr" data-year="${y}" aria-pressed="${y === yearFilter}">${y}</button></td>
+        <td>${t.walks}</td><td>${t.dist.toFixed(1)} ${UNIT}</td>
+        <td>${num(t.ascent)} ${HEIGHT}</td><td>${hm(t.mins)}</td></tr>`;
+    }).join("");
+    const note = document.getElementById("filterNote");
+    note.hidden = !yearFilter;
+    note.innerHTML = yearFilter ? `Showing ${yearFilter} walks only. <button id="clearYear">Show all years</button>` : "";
+  }
+  document.getElementById("years").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    yearFilter = b.id === "clearYear" || b.dataset.year === yearFilter ? "" : b.dataset.year;
+    renderYears(); render(document.getElementById("q").value);
+  });
 
   // latest walk
   if (walks.length) {
@@ -52,18 +117,20 @@
     el.innerHTML = `<p>Latest walk, ${fmt(w.date)}</p>
       <h2><a href="${w.file}">${w.title}</a></h2><p>${w.place} (${w.distance} ${UNIT}, ${w.time||""}${w.rating!=null ? ", rated " + w.rating + " " + w.ratingText : ""})</p>`;
   }
-function matches(w, query) {
-  const text = (w.title + " " + w.place + " " + (w.ratingText || "")).toLowerCase();
-  const words = text.split(/[^a-z0-9]+/);
-  return query.toLowerCase().split(/\s+/).filter(Boolean).every(term =>
-    /^\d+$/.test(term) ? words.includes(term) : text.includes(term)
-  );
-}
-  // list + search
+
+  // search: numbers match whole numbers only, text matches partial words
+  function matches(w, query){
+    const text = (w.title + " " + w.place + " " + (w.ratingText || "")).toLowerCase();
+    const words = text.split(/[^a-z0-9]+/);
+    return query.toLowerCase().split(/\s+/).filter(Boolean).every(term =>
+      /^\d+$/.test(term) ? words.includes(term) : text.includes(term)
+    );
+  }
+
+  // list
   const list = document.getElementById("list"), none = document.getElementById("none");
-  function render(filter="") {
-    const f = filter.toLowerCase();
-    const rows = walks.filter(w => matches(w, filter));
+  function render(filter = ""){
+    const rows = walks.filter(w => (!yearFilter || w.date.startsWith(yearFilter)) && matches(w, filter));
     list.innerHTML = rows.map(w =>
       `<li><a href="${w.file}"><span class="date">${fmt(w.date)}</span>
         <span class="title">${w.title}<span class="where">${w.place}</span>
@@ -72,6 +139,7 @@ function matches(w, query) {
     none.hidden = rows.length > 0;
   }
   document.getElementById("q").addEventListener("input", e => render(e.target.value));
+  renderYears();
   render();
 </script>
 </body>
