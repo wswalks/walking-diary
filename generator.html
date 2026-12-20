@@ -92,6 +92,7 @@
 
   <section id="out" aria-live="polite">
     <h2 id="outTitle"></h2>
+    <p class="hint" id="fixNote"></p>
     <p class="hint">1. Page file: upload this to the <b>walks</b> folder.</p>
     <textarea id="html" readonly aria-label="Generated page"></textarea>
     <div class="btns">
@@ -133,7 +134,18 @@ function longDate(iso){
 }
 function feet(v){ const n = Number(v); return isNaN(n) ? v : n.toLocaleString("en-GB"); }
 
+/* add a missing file extension, and remember what was changed */
+let fixes = [];
+function fixName(name, ext){
+  name = name.trim();
+  if (!name) return name;
+  if (/\.[A-Za-z0-9]{2,5}$/.test(name)) return name;
+  fixes.push(`${name} became ${name}.${ext}`);
+  return `${name}.${ext}`;
+}
+
 function read(){
+  fixes = [];
   const v = id => $(id).value.trim();
   const h = v("hrs"), m = v("mins");
   let time = "";
@@ -146,8 +158,11 @@ function read(){
     dist: v("dist"), time, ascent: v("ascent"), descent: v("descent"),
     rating: v("rating"), ratingText: v("ratingText"), weather: v("weather"),
     tags: [...new Set(v("tags").split(",").map(t => t.trim().toLowerCase()).filter(Boolean))],
-    gpx: v("gpx"), main: v("mainPhoto"), caption: v("mainCaption"),
-    gallery: $("gallery").value.split("\n").map(s => s.trim()).filter(Boolean),
+    gpx: fixName(v("gpx"), "gpx"), main: fixName(v("mainPhoto"), MAIN_PHOTO_EXT), caption: v("mainCaption"),
+    gallery: $("gallery").value.split("\n").map(s => s.trim()).filter(Boolean).map(line => {
+      const [f, ...rest] = line.split("|");
+      return rest.length ? `${fixName(f, MAIN_PHOTO_EXT)} | ${rest.join("|").trim()}` : fixName(f, MAIN_PHOTO_EXT);
+    }),
     notes: $("notes").value.split(/\n\s*\n/).map(s => s.replace(/\s*\n\s*/g," ").trim()).filter(Boolean),
     noNext: $("noNext").checked
   };
@@ -246,6 +261,9 @@ $("f").addEventListener("submit", e => {
   $("html").value = buildPage(d);
   $("line").value = buildLine(d);
   $("outTitle").textContent = `Created ${fileName}`;
+  $("fixNote").textContent = fixes.length
+    ? `Note: a file extension was missing, so I added one. ${fixes.join("; ")}. Check these match the files in your repository.`
+    : "";
   $("out").style.display = "block";
   $("out").scrollIntoView({behavior:"smooth"});
 });
