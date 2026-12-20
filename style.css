@@ -81,11 +81,16 @@ body:has(.hero-photo) .wrap{max-width:76rem}
 @media (min-width:56rem){
   /* 1. all stats boxes in one row */
   body:has(.hero-photo) .stats{
-    grid-template-columns:none;
-    grid-auto-flow:column;
-    grid-auto-columns:1fr;
+    display:flex;
+    flex-wrap:nowrap;
   }
+  /* short boxes stay on one line and take only the width they need */
+  body:has(.hero-photo) .stats div{flex:0 0 auto}
+  body:has(.hero-photo) .stats dt,
   body:has(.hero-photo) .stats dd{white-space:nowrap}
+  /* the last box (weather) takes the remaining width and wraps long text */
+  body:has(.hero-photo) .stats div:last-child{flex:1 1 0;min-width:10rem}
+  body:has(.hero-photo) .stats div:last-child dd{white-space:normal;overflow-wrap:anywhere}
 
   /* 2. photo on the left, notes on the right */
   body:has(.hero-photo) main.wrap{
