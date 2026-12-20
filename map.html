@@ -4,35 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Map | Walking Diary</title>
+<!-- Sends anyone who clicks "Map" straight to the map site. -->
+<meta http-equiv="refresh" content="0; url=https://map.walkdiary.co.uk/">
+<link rel="canonical" href="https://map.walkdiary.co.uk/">
 <link rel="stylesheet" href="style.css">
+<script>location.replace("https://map.walkdiary.co.uk/");</script>
 </head>
 <body>
-<nav class="site-nav"><div class="wrap">
-  <a class="brand" href="index.html">Walking Diary</a>
-  <a href="index.html">Home</a>
-  <a href="map.html" aria-current="page">Map</a>
-</div></nav>
-
-<main class="wrap" style="max-width:70rem">
-  <header class="intro" style="padding-bottom:1rem">
-    <header class="intro" style="padding-bottom:1rem">
-  <h1 style="font-size: 1.75rem;">Map of walks, with details and tracks</h1>
-</header>
-  </header>
-
-  <!--
-    EDIT: replace the src below with YOUR uMap link.
-    In uMap: open your map > Share icon > "Embed and share this map"
-    > copy the iframe code, or just copy the URL from its src="..."
-  -->
-  <iframe class="map-frame"
-    title="Map of my walks"
-    src="https://wswalks.github.io/walks-map/"
-    allowfullscreen loading="lazy"></iframe>
-
-  <p><a href="https://wswalks.github.io/walks-map/">Open the map full screen</a></p>
+<main class="wrap">
+  <p style="padding:3rem 0">Taking you to the <a href="https://map.walkdiary.co.uk/">walks map</a>&hellip;</p>
 </main>
-
-<footer><div class="wrap">Walking Diary</div></footer>
 </body>
 </html>
