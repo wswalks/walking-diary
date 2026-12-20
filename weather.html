@@ -66,8 +66,8 @@
     d.setDate(d.getDate() - 7);
     document.getElementById("date").value = d.toISOString().split("T")[0];
 
-    function simplifyCondition(code, precipMm) {
-      if (precipMm >= 0.5 || code >= 51) return "Rainy";
+    function simplifyCondition(code, precipIn) {
+      if (precipIn >= 0.02 || code >= 51) return "Rainy";
       if (code === 0 || code === 1) return "Sunny";
       return "Fair";
     }
@@ -110,13 +110,13 @@
         const loc = geoData.results[0];
         const label = [loc.name, loc.admin1, loc.country].filter(Boolean).join(", ");
 
-        // 2. Fetch historical daily weather in Fahrenheit and mph
+        // 2. Fetch historical daily weather in Fahrenheit, mph, and inches
         const wxRes = await fetch(
           `https://archive-api.open-meteo.com/v1/archive` +
           `?latitude=${loc.latitude}&longitude=${loc.longitude}` +
           `&start_date=${date}&end_date=${date}` +
           `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant` +
-          `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`
+          `&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto`
         );
         const wxData = await wxRes.json();
         if (!wxData.daily || wxData.daily.temperature_2m_max[0] === null) {
@@ -125,28 +125,15 @@
 
         const maxF = Math.round(wxData.daily.temperature_2m_max[0]);
         const minF = Math.round(wxData.daily.temperature_2m_min[0]);
-        const precip = wxData.daily.precipitation_sum[0] ?? 0;
+        const precipIn = Number(wxData.daily.precipitation_sum[0] ?? 0);
         const code = wxData.daily.weather_code[0] ?? 0;
         const windMax = Math.round(wxData.daily.wind_speed_10m_max[0] ?? 0);
         const gustMax = Math.round(wxData.daily.wind_gusts_10m_max[0] ?? 0);
         const windDir = degreesToCompass(wxData.daily.wind_direction_10m_dominant[0]);
 
-        const condition = simplifyCondition(code, precip);
+        const condition = simplifyCondition(code, precipIn);
         const windNote = windLabel(gustMax);
-        const headline = windNote ? `${condition} · ${windNote}` : condition;
+        const headline = windNote ? `${condition} ·${windNote}` : condition;
 
         resultEl.innerHTML = `
-          <div><strong>${label}</strong> — ${date}</div>
-          <div class="summary">${headline} · High ${maxF}°F / Low ${minF}°F</div>
-          <div class="meta">Precipitation: ${precip} mm</div>
-          <div class="meta">Wind: up to ${windMax} mph (gusts ${gustMax} mph)${windDir ? ` from ${windDir}` : ""}</div>
-        `;
-      } catch (err) {
-        resultEl.innerHTML = `<span class="error">${err.message}</span>`;
-      } finally {
-        btn.disabled = false;
-      }
-    });
-  </script>
-</body>
-</html>
+          <div><strong>${label}</strong> —${
