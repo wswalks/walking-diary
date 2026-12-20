@@ -38,7 +38,7 @@
   <form id="f" autocomplete="off">
     <fieldset><legend>The walk</legend>
       <div class="row">
-        <div><label for="num">Walk number</label><input id="num" type="number" min="1" step="1" required></div>
+        <div><label for="num">Walk number (e.g. 12, or 12.5 for a solo walk)</label><input id="num" type="text" inputmode="decimal" pattern="[0-9]+(\.[0-9]+)?" placeholder="12 or 12.5" required></div>
         <div><label for="date">Date</label><input id="date" type="date" required></div>
       </div>
       <label for="title">Walk title</label>
@@ -81,7 +81,6 @@
       <textarea id="notes"></textarea>
     </fieldset>
 
-    <label class="check"><input type="checkbox" id="noNext"> This is the latest walk, so leave out the "Next walk" link</label>
 
     <div class="btns">
       <button type="submit">Generate</button>
@@ -117,14 +116,19 @@ const MAIN_PHOTO_EXT = "jpeg";   // used to pre-fill the main photo name
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const pad = n => String(n).padStart(3,"0");
+/* 12 -> "012", 186.5 -> "186-5" (matches the file names in walks.js) */
+function idFor(s){
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(String(s).trim());
+  return m ? pad(parseInt(m[1],10)) + (m[2] ? "-" + m[2] : "") : "";
+}
 
 /* pre-fill GPX and main photo names from the walk number, until typed over */
 ["gpx","mainPhoto"].forEach(id => $(id).addEventListener("input", e => e.target.dataset.touched = "1"));
 function autofill(){
-  const n = parseInt($("num").value,10);
-  if (!(n > 0)) return;
-  if (!$("gpx").dataset.touched)       $("gpx").value = `walk-${pad(n)}.gpx`;
-  if (!$("mainPhoto").dataset.touched) $("mainPhoto").value = `walk-${pad(n)}-main.${MAIN_PHOTO_EXT}`;
+  const id = idFor($("num").value);
+  if (!id) return;
+  if (!$("gpx").dataset.touched)       $("gpx").value = `walk-${id}.gpx`;
+  if (!$("mainPhoto").dataset.touched) $("mainPhoto").value = `walk-${id}-main.${MAIN_PHOTO_EXT}`;
 }
 $("num").addEventListener("input", autofill);
 
@@ -154,7 +158,7 @@ function read(){
     time = hh > 0 ? `${hh}h ${mm}m` : `${mm}m`;
   }
   return {
-    n: parseInt(v("num"),10), date: v("date"), title: v("title"), place: v("place"),
+    numStr: v("num"), id: idFor(v("num")), date: v("date"), title: v("title"), place: v("place"),
     dist: v("dist"), time, ascent: v("ascent"), descent: v("descent"),
     rating: v("rating"), ratingText: v("ratingText"), weather: v("weather"),
     tags: [...new Set(v("tags").split(",").map(t => t.trim().toLowerCase()).filter(Boolean))],
@@ -163,8 +167,7 @@ function read(){
       const [f, ...rest] = line.split("|");
       return rest.length ? `${fixName(f, MAIN_PHOTO_EXT)} | ${rest.join("|").trim()}` : fixName(f, MAIN_PHOTO_EXT);
     }),
-    notes: $("notes").value.split(/\n\s*\n/).map(s => s.replace(/\s*\n\s*/g," ").trim()).filter(Boolean),
-    noNext: $("noNext").checked
+    notes: $("notes").value.split(/\n\s*\n/).map(s => s.replace(/\s*\n\s*/g," ").trim()).filter(Boolean)
   };
 }
 
@@ -211,14 +214,35 @@ function buildPage(d){
       return `    <img src="../${IMAGE_FOLDER}/${esc(f)}" alt="${esc(alt || d.title)}" loading="lazy">`;
     }).join("\n")}\n  </section>`);
 
-  const links = [];
-  if (d.n > 1) links.push(`    <a href="walk-${pad(d.n-1)}.html">Previous walk</a>`);
-  if (!d.noNext) links.push(`    <a href="walk-${pad(d.n+1)}.html"${d.n === 1 ? ' style="margin-left:auto"' : ""}>Next walk</a>`);
-  if (links.length) p.push(`  <nav class="walk-nav" aria-label="Walk navigation">\n${links.join("\n")}\n  </nav>`);
+  p.push(`  <nav class="walk-nav" id="walkNav" aria-label="Walk navigation" style="display:none">
+    <a id="prevWalk" href="#">Previous walk</a>
+    <a id="nextWalk" href="#" style="margin-left:auto">Next walk</a>
+  </nav>`);
 
   p.push(`</main>
 
 <footer><div class="wrap">Walking Diary</div></footer>
+
+<script src="../walks.js"><\/script>
+<script>
+/* Previous/Next links are worked out from walks.js, in date order, so they
+   always follow your real sequence, including solo walks such as 186.5. */
+(function () {
+  var base = function (p) { return p.split("/").pop().replace(/\\.html$/, ""); };
+  var here = base(location.pathname);
+  var list = WALKS.slice().sort(function (a, b) {
+    return a.date.localeCompare(b.date) || base(a.file).localeCompare(base(b.file));
+  });
+  var i = -1;
+  for (var k = 0; k < list.length; k++) { if (base(list[k].file) === here) { i = k; break; } }
+  if (i < 0) return;
+  var prev = list[i - 1], next = list[i + 1];
+  var a = document.getElementById("prevWalk"), b = document.getElementById("nextWalk");
+  if (prev) { a.href = "../" + prev.file; a.title = prev.title; } else { a.remove(); }
+  if (next) { b.href = "../" + next.file; b.title = next.title; } else { b.remove(); }
+  if (prev || next) document.getElementById("walkNav").style.display = "flex";
+})();
+<\/script>
 </body>
 </html>
 `);
@@ -231,7 +255,7 @@ function buildLine(d){
          `distance:${num(d.dist)}, time:${JSON.stringify(d.time)}, ascent:${num(d.ascent)}, descent:${num(d.descent)}, ` +
          `rating:${d.rating === "" ? "null" : Number(d.rating)}, ratingText:${JSON.stringify(d.ratingText)}, ` +
          (d.tags.length ? `tags:${JSON.stringify(d.tags)}, ` : "") +
-         `file:"walks/walk-${pad(d.n)}.html" },`;
+         `file:"walks/walk-${d.id}.html" },`;
 }
 
 /* existing tags from walks.js, tap to add (keeps spelling consistent) */
@@ -253,11 +277,11 @@ let fileName = "";
 $("f").addEventListener("submit", e => {
   e.preventDefault();
   const d = read(), msg = $("msg");
-  if (!(d.n > 0))   { msg.textContent = "Please enter the walk number."; return; }
+  if (!d.id || !(parseFloat(d.numStr) > 0)) { msg.textContent = "Please enter the walk number, for example 12 or 12.5."; return; }
   if (!d.date)      { msg.textContent = "Please choose the date."; return; }
   if (!d.title)     { msg.textContent = "Please enter the walk title."; return; }
   msg.textContent = "";
-  fileName = `walk-${pad(d.n)}.html`;
+  fileName = `walk-${d.id}.html`;
   $("html").value = buildPage(d);
   $("line").value = buildLine(d);
   $("outTitle").textContent = `Created ${fileName}`;
@@ -284,7 +308,8 @@ $("download").addEventListener("click", () => {
 });
 
 $("next").addEventListener("click", () => {
-  const n = (parseInt($("num").value,10) || 0) + 1;
+  const cur = parseFloat($("num").value);
+  const n = isNaN(cur) ? 1 : (Number.isInteger(cur) ? cur + 1 : Math.ceil(cur));
   $("f").reset();
   ["gpx","mainPhoto"].forEach(id => delete $(id).dataset.touched);
   $("num").value = n; autofill();
