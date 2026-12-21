@@ -23,6 +23,9 @@
   button.secondary{background:transparent;color:var(--heather)}
   .chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
   .chip{font:500 .8rem var(--sans);padding:.25rem .65rem;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);cursor:pointer}
+  .warn{color:#b3261e;font-family:var(--sans);font-size:.9rem}
+  @media (prefers-color-scheme:dark){.warn{color:#f2a29b}}
+  #needs ul{font:.85rem/1.6 ui-monospace,Menlo,monospace;margin:.25rem 0 1rem;padding-left:1.2rem}
   #msg{font-family:var(--sans);color:#b3261e;min-height:1.4rem}
   @media (prefers-color-scheme:dark){#msg{color:#f2a29b}}
   #out{display:none}
@@ -72,6 +75,8 @@
       </div>
       <label for="mainCaption">Main photo caption</label>
       <input id="mainCaption" placeholder="Dumfries House.">
+      <label for="galleryCount">Number of extra photos (fills in the names below)</label>
+      <input id="galleryCount" type="number" min="0" max="40" inputmode="numeric" style="max-width:9rem">
       <label for="gallery">More photos (one per line, optional: file name | description)</label>
       <textarea id="gallery" placeholder="walk-001-1.jpeg&#10;walk-001-2.jpeg | The Lugar Water"></textarea>
     </fieldset>
@@ -92,6 +97,7 @@
   <section id="out" aria-live="polite">
     <h2 id="outTitle"></h2>
     <p class="hint" id="fixNote"></p>
+    <div id="needs"></div>
     <p class="hint">1. Page file: upload this to the <b>walks</b> folder.</p>
     <textarea id="html" readonly aria-label="Generated page"></textarea>
     <div class="btns">
@@ -131,6 +137,27 @@ function autofill(){
   if (!$("mainPhoto").dataset.touched) $("mainPhoto").value = `walk-${id}-main.${MAIN_PHOTO_EXT}`;
 }
 $("num").addEventListener("input", autofill);
+
+/* fill the gallery names from the walk number and the number of extra photos */
+$("gallery").addEventListener("input", e => { if (e.target.value.trim()) e.target.dataset.touched = "1"; else delete e.target.dataset.touched; });
+function fillGallery(){
+  if ($("gallery").dataset.touched) return;
+  const id = idFor($("num").value), n = parseInt($("galleryCount").value, 10) || 0;
+  $("gallery").value = id && n > 0
+    ? Array.from({length:n}, (_, i) => `walk-${id}-${i+1}.${MAIN_PHOTO_EXT}`).join("\n") : "";
+}
+$("galleryCount").addEventListener("input", fillGallery);
+$("num").addEventListener("input", fillGallery);
+
+/* list the files the page needs, and flag names that break the usual pattern */
+function needsReport(d){
+  const files = [];
+  if (d.gpx)  files.push(`${GPX_FOLDER}/${d.gpx}`);
+  if (d.main) files.push(`${IMAGE_FOLDER}/${d.main}`);
+  d.gallery.forEach(l => files.push(`${IMAGE_FOLDER}/${l.split("|")[0].trim()}`));
+  const odd = files.filter(f => !f.split("/").pop().startsWith(`walk-${d.id}`));
+  return {files, odd};
+}
 
 function longDate(iso){
   const [y,m,d] = iso.split("-").map(Number);
@@ -285,6 +312,11 @@ $("f").addEventListener("submit", e => {
   $("html").value = buildPage(d);
   $("line").value = buildLine(d);
   $("outTitle").textContent = `Created ${fileName}`;
+  const rep = needsReport(d);
+  $("needs").innerHTML = rep.files.length
+    ? `<p class="hint"><b>Files this page needs.</b> Upload these to your repository, with exactly these names:</p><ul>${rep.files.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`
+      + (rep.odd.length ? `<p class="warn">Check these names. They don't start with walk-${esc(d.id)}, the usual pattern, so they may not match your files: ${rep.odd.map(esc).join(", ")}</p>` : "")
+    : "";
   $("fixNote").textContent = fixes.length
     ? `Note: a file extension was missing, so I added one. ${fixes.join("; ")}. Check these match the files in your repository.`
     : "";
@@ -311,7 +343,7 @@ $("next").addEventListener("click", () => {
   const cur = parseFloat($("num").value);
   const n = isNaN(cur) ? 1 : (Number.isInteger(cur) ? cur + 1 : Math.ceil(cur));
   $("f").reset();
-  ["gpx","mainPhoto"].forEach(id => delete $(id).dataset.touched);
+  ["gpx","mainPhoto","gallery"].forEach(id => delete $(id).dataset.touched);
   $("num").value = n; autofill();
   $("out").style.display = "none"; $("msg").textContent = "";
   window.scrollTo({top:0,behavior:"smooth"});
