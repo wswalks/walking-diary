@@ -1,0 +1,71 @@
+name: Build photos manifest
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "photos/**"
+      - ".github/workflows/photos-manifest.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate photos/manifest.json
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+
+          const photosDir = path.join(process.cwd(), 'photos');
+          const manifestPath = path.join(photosDir, 'manifest.json');
+
+          if (!fs.existsSync(photosDir)) {
+            fs.mkdirSync(photosDir, { recursive: true });
+          }
+
+          const files = fs
+            .readdirSync(photosDir, { withFileTypes: true })
+            .filter((entry) => entry.isFile())
+            .map((entry) => entry.name)
+            .filter((name) => /\.(jpe?g)$/i.test(name))
+            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+
+          const manifest = {
+            generatedAt: new Date().toISOString(),
+            count: files.length,
+            images: files.map((file) => ({
+              file,
+              src: `photos/${file}`,
+              alt: path
+                .parse(file)
+                .name.replace(/[-_]+/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim(),
+            })),
+          };
+
+          fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+          console.log(`Wrote ${files.length} images to photos/manifest.json`);
+          EOF
+
+      - name: Commit manifest if changed
+        run: |
+          if git diff --quiet -- photos/manifest.json; then
+            echo "No manifest changes to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add photos/manifest.json
+          git commit -m "chore: update photos manifest [skip ci]"
+          git push
