@@ -79,6 +79,7 @@
       <input id="galleryCount" type="number" min="0" max="40" inputmode="numeric" style="max-width:9rem">
       <label for="gallery">More photos (one per line, optional: file name | description)</label>
       <textarea id="gallery" placeholder="walk-001-1.jpeg&#10;walk-001-2.jpeg | The Lugar Water"></textarea>
+      <label class="check"><input type="checkbox" id="mapLink" checked> Add a "View on map" button that opens this walk on the map</label>
     </fieldset>
 
     <fieldset><legend>Notes</legend>
@@ -118,6 +119,7 @@ const GPX_FOLDER   = "gpx";
 const DIST_UNIT    = "mi";
 const HEIGHT_UNIT  = "ft";
 const MAIN_PHOTO_EXT = "jpeg";   // used to pre-fill the main photo name
+const MAP_URL = "https://map.walkdiary.co.uk/";   // the map site; the page links to MAP_URL?walk=NUMBER
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -188,6 +190,7 @@ function read(){
     numStr: v("num"), id: idFor(v("num")), date: v("date"), title: v("title"), place: v("place"),
     dist: v("dist"), time, ascent: v("ascent"), descent: v("descent"),
     rating: v("rating"), ratingText: v("ratingText"), weather: v("weather"),
+    map: $("mapLink").checked, mapParam: String(parseFloat(v("num"))),
     tags: [...new Set(v("tags").split(",").map(t => t.trim().toLowerCase()).filter(Boolean))],
     gpx: fixName(v("gpx"), "gpx"), main: fixName(v("mainPhoto"), MAIN_PHOTO_EXT), caption: v("mainCaption"),
     gallery: $("gallery").value.split("\n").map(s => s.trim()).filter(Boolean).map(line => {
@@ -222,7 +225,6 @@ function buildPage(d){
   <a class="brand" href="../index.html">Walking Diary</a>
   <a href="../index.html">Home</a>
   <a href="../map.html">Map</a>
-  <a href="../photos.html">Photos</a>
 </div></nav>
 
 <main class="wrap">
@@ -232,7 +234,10 @@ function buildPage(d){
   </header>`);
 
   if (stats.length) p.push(`  <dl class="stats">\n${stats.map(([k,v]) => `    <div><dt>${k}</dt><dd>${v}</dd></div>`).join("\n")}\n  </dl>`);
-  if (d.gpx) p.push(`  <p><a class="download" href="../${GPX_FOLDER}/${esc(d.gpx)}" download>Download GPX</a></p>`);
+  const buttons = [];
+  if (d.gpx) buttons.push(`<a class="download" style="margin-right:.5rem" href="../${GPX_FOLDER}/${esc(d.gpx)}" download>Download GPX</a>`);
+  if (d.map && d.mapParam && d.mapParam !== "NaN") buttons.push(`<a class="download" style="margin-right:.5rem" href="${MAP_URL}?walk=${esc(d.mapParam)}">View on map</a>`);
+  if (buttons.length) p.push(`  <p>${buttons.join("\n  ")}</p>`);
   if (d.main) p.push(`  <figure class="hero-photo">
     <img src="../${IMAGE_FOLDER}/${esc(d.main)}" alt="${esc(d.caption || d.title)}" loading="lazy">${d.caption ? `\n    <figcaption>${esc(d.caption)}</figcaption>` : ""}
   </figure>`);
