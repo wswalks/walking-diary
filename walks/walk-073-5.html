@@ -11,6 +11,7 @@
   <a class="brand" href="../index.html">Walking Diary</a>
   <a href="../index.html">Home</a>
   <a href="../map.html">Map</a>
+  <a href="../photos.html">Photos</a>
 </div></nav>
 
 <main class="wrap">
@@ -29,7 +30,14 @@
     <div><dt>Weather</dt><dd>Rainy · Breezy · High 45°F / Low 40°F Precipitation: 0.08 in Wind: up to 14 mph (gusts 30 mph) from SW</dd></div>
   </dl>
 
-  <p><a class="download" href="../gpx/walk-073-5.gpx" download>Download GPX</a></p>
+  <div class="walk-bar">
+    <a id="prevWalk" class="bar-prev" href="#" hidden>&larr; Previous walk</a>
+    <div class="bar-actions">
+      <a class="download" href="../gpx/walk-073-5.gpx" download>Download GPX</a>
+      <a class="download" href="https://map.walkdiary.co.uk/?walk=73.5">View on map</a>
+    </div>
+    <a id="nextWalk" class="bar-next" href="#" hidden>Next walk &rarr;</a>
+  </div>
 
   <figure class="hero-photo">
     <img src="../Images/walk-073-5-main.jpeg" alt="Loudoun Hill" loading="lazy">
@@ -46,11 +54,6 @@
     <img src="../Images/walk-073.5-2.jpeg" alt="Walk 73.5 - Darvel, Long Cairn walk, Loudoun Hill" loading="lazy">
     <img src="../Images/walk-073.5-3.jpeg" alt="Walk 73.5 - Darvel, Long Cairn walk, Loudoun Hill" loading="lazy">
   </section>
-
-  <nav class="walk-nav" id="walkNav" aria-label="Walk navigation" style="display:none">
-    <a id="prevWalk" href="#">Previous walk</a>
-    <a id="nextWalk" href="#" style="margin-left:auto">Next walk</a>
-  </nav>
 
 </main>
 
@@ -71,9 +74,8 @@
   if (i < 0) return;
   var prev = list[i - 1], next = list[i + 1];
   var a = document.getElementById("prevWalk"), b = document.getElementById("nextWalk");
-  if (prev) { a.href = "../" + prev.file; a.title = prev.title; } else { a.remove(); }
-  if (next) { b.href = "../" + next.file; b.title = next.title; } else { b.remove(); }
-  if (prev || next) document.getElementById("walkNav").style.display = "flex";
+  if (prev) { a.href = "../" + prev.file; a.title = prev.title; a.hidden = false; } else { a.remove(); }
+  if (next) { b.href = "../" + next.file; b.title = next.title; b.hidden = false; } else { b.remove(); }
 })();
 </script>
 </body>

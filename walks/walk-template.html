@@ -12,6 +12,7 @@
   <a class="brand" href="../index.html">Walking Diary</a>
   <a href="../index.html">Home</a>
   <a href="../map.html">Map</a>
+  <a href="../photos.html">Photos</a>
 </div></nav>
 
 <main class="wrap">
@@ -32,12 +33,21 @@
     <div><dt>Weather</dt><dd>Clear, 6&deg;C</dd></div>
   </dl>
 
-  <!-- 3b. EDIT: GPX download. Change the file name to match this walk's GPX file in the gpx folder. -->
-  <p><a class="download" href="../gpx/walk-001.gpx" download>Download GPX</a></p>
+  <!-- 3b. EDIT: toolbar. Change walk-001.gpx to this walk's GPX file, and ?walk=1 to this walk's number
+       (a dot for solo walks, e.g. ?walk=73.5). Previous/Next fill in by themselves from walks.js,
+       so this walk needs its line in walks.js. -->
+  <div class="walk-bar">
+    <a id="prevWalk" class="bar-prev" href="#" hidden>&larr; Previous walk</a>
+    <div class="bar-actions">
+      <a class="download" href="../gpx/walk-001.gpx" download>Download GPX</a>
+      <a class="download" href="https://map.walkdiary.co.uk/?walk=1">View on map</a>
+    </div>
+    <a id="nextWalk" class="bar-next" href="#" hidden>Next walk &rarr;</a>
+  </div>
 
-  <!-- 4. EDIT: main photo (put images in the images folder) -->
+  <!-- 4. EDIT: main photo (in the Images folder, with a capital I) -->
   <figure class="hero-photo">
-    <img src="../images/walk-001-main.jpg" alt="Describe the photo" loading="lazy">
+    <img src="../Images/walk-001-main.jpeg" alt="Describe the photo" loading="lazy">
     <figcaption>Caption for the main photo.</figcaption>
   </figure>
 
@@ -50,18 +60,33 @@
 
   <!-- 6. EDIT: more photos. Copy a line for each one, or delete this block. -->
   <section class="gallery" aria-label="More photos">
-    <img src="../images/walk-001-1.jpg" alt="Describe the photo" loading="lazy">
-    <img src="../images/walk-001-2.jpg" alt="Describe the photo" loading="lazy">
-    <img src="../images/walk-001-3.jpg" alt="Describe the photo" loading="lazy">
+    <img src="../Images/walk-001-1.jpeg" alt="Describe the photo" loading="lazy">
+    <img src="../Images/walk-001-2.jpeg" alt="Describe the photo" loading="lazy">
+    <img src="../Images/walk-001-3.jpeg" alt="Describe the photo" loading="lazy">
   </section>
 
-  <!-- 7. EDIT: previous / next walk links (delete one at the ends) -->
-  <nav class="walk-nav" aria-label="Walk navigation">
-    <a href="walk-000.html">Previous walk</a>
-    <a href="walk-002.html">Next walk</a>
-  </nav>
 </main>
 
 <footer><div class="wrap">Walking Diary</div></footer>
+
+<script src="../walks.js"></script>
+<script>
+/* Previous/Next links are worked out from walks.js, in date order, so they
+   always follow your real sequence, including solo walks such as 186.5. */
+(function () {
+  var base = function (p) { return p.split("/").pop().replace(/\.html$/, ""); };
+  var here = base(location.pathname);
+  var list = WALKS.slice().sort(function (a, b) {
+    return a.date.localeCompare(b.date) || base(a.file).localeCompare(base(b.file));
+  });
+  var i = -1;
+  for (var k = 0; k < list.length; k++) { if (base(list[k].file) === here) { i = k; break; } }
+  if (i < 0) return;
+  var prev = list[i - 1], next = list[i + 1];
+  var a = document.getElementById("prevWalk"), b = document.getElementById("nextWalk");
+  if (prev) { a.href = "../" + prev.file; a.title = prev.title; a.hidden = false; } else { a.remove(); }
+  if (next) { b.href = "../" + next.file; b.title = next.title; b.hidden = false; } else { b.remove(); }
+})();
+</script>
 </body>
 </html>
