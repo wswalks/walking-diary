@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- 1. EDIT: title -->
-<title>Walk title | Walking Diary</title>
+<title>Walk 1 - Auchinleck to Ochiltree | Walking Diary</title>
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
@@ -32,9 +31,15 @@
     <div><dt>Weather</dt><dd>Drizzle, 56&deg;F</dd></div>
   </dl>
 
-  <!-- 3b. EDIT: GPX download. Change the file name to match this walk's GPX file in the gpx folder. -->
-  <p><a class="download" href="../gpx/walk-001.gpx" download>Download GPX</a></p>
-<a class="download" style="margin-right:.5rem" href="https://map.walkdiary.co.uk/?walk=1">View on map</a></p>
+  <div class="walk-bar">
+    <a id="prevWalk" class="bar-prev" href="#" hidden>&larr; Previous walk</a>
+    <div class="bar-actions">
+      <a class="download" href="../gpx/walk-001.gpx" download>Download GPX</a>
+      <a class="download" href="https://map.walkdiary.co.uk/?walk=1">View on map</a>
+    </div>
+    <a id="nextWalk" class="bar-next" href="#" hidden>Next walk &rarr;</a>
+  </div>
+
   <!-- 4. EDIT: main photo (put images in the images folder) -->
   <figure class="hero-photo">
     <img src="../Images/walk-001-main.jpeg" alt="Dumfries House" loading="lazy">
@@ -55,13 +60,28 @@
     
   </section>
 
-  <!-- 7. EDIT: previous / next walk links (delete one at the ends) -->
-  <nav class="walk-nav" aria-label="Walk navigation">
-    <a href="walk-000.html">Previous walk</a>
-    <a href="walk-002.html">Next walk</a>
-  </nav>
 </main>
 
 <footer><div class="wrap">Walking Diary</div></footer>
+
+<script src="../walks.js"></script>
+<script>
+/* Previous/Next links are worked out from walks.js, in date order, so they
+   always follow your real sequence, including solo walks such as 186.5. */
+(function () {
+  var base = function (p) { return p.split("/").pop().replace(/\.html$/, ""); };
+  var here = base(location.pathname);
+  var list = WALKS.slice().sort(function (a, b) {
+    return a.date.localeCompare(b.date) || base(a.file).localeCompare(base(b.file));
+  });
+  var i = -1;
+  for (var k = 0; k < list.length; k++) { if (base(list[k].file) === here) { i = k; break; } }
+  if (i < 0) return;
+  var prev = list[i - 1], next = list[i + 1];
+  var a = document.getElementById("prevWalk"), b = document.getElementById("nextWalk");
+  if (prev) { a.href = "../" + prev.file; a.title = prev.title; a.hidden = false; } else { a.remove(); }
+  if (next) { b.href = "../" + next.file; b.title = next.title; b.hidden = false; } else { b.remove(); }
+})();
+</script>
 </body>
 </html>
