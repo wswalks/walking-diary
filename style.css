@@ -111,3 +111,18 @@ article p{
   -webkit-hyphens:auto;
   hyphens:auto;
 }
+
+/* Walk toolbar: Previous | Download GPX + View on map | Next */
+.walk-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.75rem 1rem;margin:1.25rem 0}
+.walk-bar [hidden]{display:none !important}
+.bar-actions{grid-column:2;display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center}
+.bar-prev{grid-column:1;justify-self:start}
+.bar-next{grid-column:3;justify-self:end}
+.bar-prev,.bar-next{font-family:var(--sans);font-weight:600;font-size:.95rem;color:var(--heather);text-decoration:none;border:1px solid var(--heather);border-radius:3px;padding:.5rem .9rem}
+.bar-prev:hover,.bar-next:hover{background:var(--heather);color:var(--surface)}
+@media (max-width:48rem){
+  .walk-bar{grid-template-columns:1fr 1fr}
+  .bar-actions{grid-column:1 / -1;grid-row:1;justify-content:flex-start}
+  .bar-prev{grid-column:1;grid-row:2}
+  .bar-next{grid-column:2;grid-row:2}
+}
