@@ -234,10 +234,16 @@ function buildPage(d){
   </header>`);
 
   if (stats.length) p.push(`  <dl class="stats">\n${stats.map(([k,v]) => `    <div><dt>${k}</dt><dd>${v}</dd></div>`).join("\n")}\n  </dl>`);
-  const buttons = [];
-  if (d.gpx) buttons.push(`<a class="download" style="margin-right:.5rem" href="../${GPX_FOLDER}/${esc(d.gpx)}" download>Download GPX</a>`);
-  if (d.map && d.mapParam && d.mapParam !== "NaN") buttons.push(`<a class="download" style="margin-right:.5rem" href="${MAP_URL}?walk=${esc(d.mapParam)}">View on map</a>`);
-  if (buttons.length) p.push(`  <p>${buttons.join("\n  ")}</p>`);
+  const actions = [];
+  if (d.gpx) actions.push(`      <a class="download" href="../${GPX_FOLDER}/${esc(d.gpx)}" download>Download GPX</a>`);
+  if (d.map && d.mapParam && d.mapParam !== "NaN") actions.push(`      <a class="download" href="${MAP_URL}?walk=${esc(d.mapParam)}">View on map</a>`);
+  p.push(`  <div class="walk-bar">
+    <a id="prevWalk" class="bar-prev" href="#" hidden>&larr; Previous walk</a>${actions.length ? `
+    <div class="bar-actions">
+${actions.join("\n")}
+    </div>` : ""}
+    <a id="nextWalk" class="bar-next" href="#" hidden>Next walk &rarr;</a>
+  </div>`);
   if (d.main) p.push(`  <figure class="hero-photo">
     <img src="../${IMAGE_FOLDER}/${esc(d.main)}" alt="${esc(d.caption || d.title)}" loading="lazy">${d.caption ? `\n    <figcaption>${esc(d.caption)}</figcaption>` : ""}
   </figure>`);
@@ -247,10 +253,6 @@ function buildPage(d){
       return `    <img src="../${IMAGE_FOLDER}/${esc(f)}" alt="${esc(alt || d.title)}" loading="lazy">`;
     }).join("\n")}\n  </section>`);
 
-  p.push(`  <nav class="walk-nav" id="walkNav" aria-label="Walk navigation" style="display:none">
-    <a id="prevWalk" href="#">Previous walk</a>
-    <a id="nextWalk" href="#" style="margin-left:auto">Next walk</a>
-  </nav>`);
 
   p.push(`</main>
 
@@ -271,9 +273,8 @@ function buildPage(d){
   if (i < 0) return;
   var prev = list[i - 1], next = list[i + 1];
   var a = document.getElementById("prevWalk"), b = document.getElementById("nextWalk");
-  if (prev) { a.href = "../" + prev.file; a.title = prev.title; } else { a.remove(); }
-  if (next) { b.href = "../" + next.file; b.title = next.title; } else { b.remove(); }
-  if (prev || next) document.getElementById("walkNav").style.display = "flex";
+  if (prev) { a.href = "../" + prev.file; a.title = prev.title; a.hidden = false; } else { a.remove(); }
+  if (next) { b.href = "../" + next.file; b.title = next.title; b.hidden = false; } else { b.remove(); }
 })();
 <\/script>
 </body>
