@@ -7,7 +7,7 @@
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      max-width: 680px;
+      max-width: 720px;
       margin: 2rem auto;
       padding: 0 1rem;
       line-height: 1.5;
@@ -60,7 +60,7 @@
       background: #f4f6f9;
       display: none;
     }
-    .summary { font-size: 1.35rem; font-weight: 700; margin: 0.25rem 0; }
+    .summary { font-size: 1.2rem; font-weight: 700; margin: 0.25rem 0; }
     .meta { margin-top: 0.35rem; color: #333; font-size: 0.95rem; }
     .error { color: #b3261e; }
     .hint { color: #555; font-size: 0.9rem; margin-top: 0.35rem; }
@@ -88,9 +88,9 @@
 
   <!-- BATCH MODE -->
   <div id="panel-batch" class="panel">
-    <label for="batchInput">Paste Location &amp; Date rows (Tab or Comma separated)</label>
-    <textarea id="batchInput" placeholder="Kilmarnock&#9;2025-06-14&#10;Ayr&#9;12/07/2025&#10;Beith&#9;2024-09-21"></textarea>
-    <div class="hint">Tip: Copy two columns from OpenOffice Calc (Location, Date). Blank lines stay blank to preserve row alignment.</div>
+    <label for="batchInput">Paste Walk No, Location &amp; Date rows (Tab or Comma separated)</label>
+    <textarea id="batchInput" placeholder="W01&#9;Kilmarnock&#9;2025-06-14&#10;W02&#9;Ayr&#9;12/07/2025&#10;W03&#9;Beith&#9;2024-09-21"></textarea>
+    <div class="hint">Copy 3 columns from OpenOffice Calc: Walk No, Location, Date. Blank lines stay blank to preserve row alignment.</div>
 
     <div class="row-actions">
       <button id="runBatch" class="primary" type="button">Lookup All Rows</button>
@@ -99,12 +99,13 @@
 
     <div id="batchStatus"></div>
 
-    <label for="batchOutput">Output (one summary per row — paste into Column C)</label>
+    <label for="batchOutput">Output (Walk No &lt;TAB&gt; single weather string)</label>
     <textarea id="batchOutput" readonly placeholder="Results will appear here..."></textarea>
   </div>
 
   <script>
-    const CACHE_PREFIX = "wx_cache_v1:";
+    const CACHE_PREFIX = "wx_cache_v3:";
+    const GEO_PREFIX = "wx_geo_v1:";
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // Tabs
@@ -150,27 +151,27 @@
       return null;
     }
 
-    function readCache(key) {
+    function readJson(key) {
       try {
-        const raw = localStorage.getItem(CACHE_PREFIX + key);
+        const raw = localStorage.getItem(key);
         return raw ? JSON.parse(raw) : null;
       } catch {
         return null;
       }
     }
 
-    function writeCache(key, value) {
+    function writeJson(key, value) {
       try {
-        localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(value));
+        localStorage.setItem(key, JSON.stringify(value));
       } catch {
         // Ignore storage quota issues
       }
     }
 
-    async function fetchWeather(place, date) {
-      const cacheKey = `${place.toLowerCase()}|${date}`;
-      const cached = readCache(cacheKey);
-      if (cached) return { ...cached, fromCache: true };
+    async function getCoords(place) {
+      const key = GEO_PREFIX + place.trim().toLowerCase();
+      const cached = readJson(key);
+      if (cached) return cached;
 
       const geoRes = await fetch(
         `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&count=1&language=en&format=json`
@@ -182,7 +183,21 @@
       }
 
       const loc = geoData.results[0];
-      const label = [loc.name, loc.admin1, loc.country].filter(Boolean).join(", ");
+      const coords = {
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+        label: [loc.name, loc.admin1, loc.country].filter(Boolean).join(", ")
+      };
+      writeJson(key, coords);
+      return coords;
+    }
+
+    async function fetchWeather(place, date) {
+      const cacheKey = `${CACHE_PREFIX}${place.trim().toLowerCase()}|${date}`;
+      const cached = readJson(cacheKey);
+      if (cached) return { ...cached, fromCache: true };
+
+      const loc = await getCoords(place);
 
       // Keep mm on the request (confirmed reliable) and convert to inches in JS
       const wxRes = await fetch(
@@ -213,8 +228,13 @@
       const windNote = windLabel(gustMax);
       const headline = windNote ? `${condition} · ${windNote}` : condition;
 
+      const weatherString =
+        `${headline} · High ${maxF}°F / Low ${minF}°F · ` +
+        `Precip ${precipIn.toFixed(2)} in · ` +
+        `Wind ${windMax} mph (gusts ${gustMax} mph)${windDir ? " " + windDir : ""}`;
+
       const record = {
-        label,
+        label: loc.label,
         date,
         maxF,
         minF,
@@ -223,14 +243,10 @@
         gustMax,
         windDir,
         headline,
-        calcLine: [
-          `${headline} · High ${maxF}°F / Low ${minF}°F`,
-          `${precipIn.toFixed(2)} in`,
-          `Wind ${windMax} mph (gusts ${gustMax} mph)${windDir ? " " + windDir : ""}`
-        ].join("\t")
+        weatherString
       };
 
-      writeCache(cacheKey, record);
+      writeJson(cacheKey, record);
       return { ...record, fromCache: false };
     }
 
@@ -255,9 +271,7 @@
         const wx = await fetchWeather(place, date);
         resultEl.innerHTML = `
           <div><strong>${wx.label}</strong> — ${wx.date}${wx.fromCache ? " (cached)" : ""}</div>
-          <div class="summary">${wx.headline} · High ${wx.maxF}°F / Low ${wx.minF}°F</div>
-          <div class="meta">Precipitation: ${wx.precipIn.toFixed(2)} in</div>
-          <div class="meta">Wind: up to ${wx.windMax} mph (gusts ${wx.gustMax} mph)${wx.windDir ? ` from ${wx.windDir}` : ""}</div>
+          <div class="summary">${wx.weatherString}</div>
         `;
       } catch (err) {
         resultEl.innerHTML = `<span class="error">${err.message}</span>`;
@@ -291,24 +305,25 @@
         }
 
         const parts = line.includes("\t") ? line.split("\t") : line.split(",");
-        const place = (parts[0] || "").trim();
-        const isoDate = normalizeDate(parts[1] || "");
+        const walkNo = (parts[0] || "").trim();
+        const place = (parts[1] || "").trim();
+        const isoDate = normalizeDate(parts[2] || "");
 
-        batchStatusEl.textContent = `Processing row ${i + 1} of ${rawLines.length}…`;
+        batchStatusEl.textContent = `Processing row ${i + 1} of ${rawLines.length} (${walkNo || "no ID"})…`;
 
-        if (!place || !isoDate) {
-          outLines.push(`ERROR: Invalid row (${line})`);
+        if (!walkNo || !place || !isoDate) {
+          outLines.push(`${walkNo}\tERROR: Invalid row (${line})`);
           errors++;
           continue;
         }
 
         try {
           const wx = await fetchWeather(place, isoDate);
-          outLines.push(wx.calcLine);
+          outLines.push(`${walkNo}\t${wx.weatherString}`);
           done++;
           if (!wx.fromCache) await sleep(200);
         } catch (err) {
-          outLines.push(`ERROR: ${err.message}`);
+          outLines.push(`${walkNo}\tERROR: ${err.message}`);
           errors++;
         }
       }
