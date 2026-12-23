@@ -7,14 +7,26 @@
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      max-width: 480px;
+      max-width: 680px;
       margin: 2rem auto;
       padding: 0 1rem;
       line-height: 1.5;
       color: #1a1a1a;
     }
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+    .tab {
+      padding: 0.55rem 1rem;
+      border: 1px solid #ccc;
+      background: #fff;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active { background: #0b57d0; color: #fff; border-color: #0b57d0; }
+    .panel { display: none; }
+    .panel.active { display: block; }
     label { display: block; font-weight: 600; margin-top: 1rem; }
-    input, button {
+    input, textarea, button {
       width: 100%;
       box-sizing: border-box;
       padding: 0.7rem;
@@ -22,52 +34,96 @@
       font-size: 1rem;
       border: 1px solid #ccc;
       border-radius: 8px;
+      font-family: inherit;
     }
-    button {
-      margin-top: 1.25rem;
+    textarea { min-height: 130px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92rem; }
+    .row-actions { display: flex; gap: 0.6rem; margin-top: 1rem; }
+    button.primary {
       background: #0b57d0;
       color: #fff;
       border: none;
       font-weight: 600;
       cursor: pointer;
     }
+    button.secondary {
+      background: #eef2f7;
+      color: #1a1a1a;
+      border: 1px solid #c6d0dc;
+      font-weight: 600;
+      cursor: pointer;
+    }
     button:disabled { opacity: 0.6; }
-    #result {
-      margin-top: 1.5rem;
+    #result, #batchStatus {
+      margin-top: 1.25rem;
       padding: 1rem;
       border-radius: 10px;
       background: #f4f6f9;
       display: none;
     }
     .summary { font-size: 1.35rem; font-weight: 700; margin: 0.25rem 0; }
-    .meta { margin-top: 0.35rem; color: #333; }
+    .meta { margin-top: 0.35rem; color: #333; font-size: 0.95rem; }
     .error { color: #b3261e; }
+    .hint { color: #555; font-size: 0.9rem; margin-top: 0.35rem; }
   </style>
 </head>
 <body>
   <h2>Historical Weather Lookup</h2>
 
-  <label for="place">City or Town</label>
-  <input id="place" type="text" placeholder="e.g. Kilmarnock, Scotland" value="Kilmarnock" />
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="single" type="button">Single Lookup</button>
+    <button class="tab" data-tab="batch" type="button">Batch Paste (Calc)</button>
+  </div>
 
-  <label for="date">Date (2020 – present)</label>
-  <input id="date" type="date" min="2020-01-01" />
+  <!-- SINGLE MODE -->
+  <div id="panel-single" class="panel active">
+    <label for="place">City or Town</label>
+    <input id="place" type="text" placeholder="e.g. Kilmarnock, Scotland" value="Kilmarnock" />
 
-  <button id="go">Get Weather</button>
+    <label for="date">Date (2020 – present)</label>
+    <input id="date" type="date" min="2020-01-01" />
 
-  <div id="result"></div>
+    <button id="go" class="primary" type="button">Get Weather</button>
+    <div id="result"></div>
+  </div>
+
+  <!-- BATCH MODE -->
+  <div id="panel-batch" class="panel">
+    <label for="batchInput">Paste Location &amp; Date rows (Tab or Comma separated)</label>
+    <textarea id="batchInput" placeholder="Kilmarnock&#9;2025-06-14&#10;Ayr&#9;12/07/2025&#10;Beith&#9;2024-09-21"></textarea>
+    <div class="hint">Tip: Copy two columns from OpenOffice Calc (Location, Date). Blank lines stay blank to preserve row alignment.</div>
+
+    <div class="row-actions">
+      <button id="runBatch" class="primary" type="button">Lookup All Rows</button>
+      <button id="copyBatch" class="secondary" type="button" disabled>Copy for Calc</button>
+    </div>
+
+    <div id="batchStatus"></div>
+
+    <label for="batchOutput">Output (one summary per row — paste into Column C)</label>
+    <textarea id="batchOutput" readonly placeholder="Results will appear here..."></textarea>
+  </div>
 
   <script>
-    const resultEl = document.getElementById("result");
-    const btn = document.getElementById("go");
+    const CACHE_PREFIX = "wx_cache_v1:";
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-    // Default to 7 days ago (archive API lags a few days behind today)
+    // Tabs
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById(`panel-${tab.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    // Default single date to 7 days ago
     const d = new Date();
     d.setDate(d.getDate() - 7);
     document.getElementById("date").value = d.toISOString().split("T")[0];
 
-    function simplifyCondition(code, precipMm) {
-      if (precipMm >= 0.5 || code >= 51) return "Rainy";
+    function simplifyCondition(code, precipIn) {
+      if (precipIn >= 0.02 || code >= 51) return "Rainy";
       if (code === 0 || code === 1) return "Sunny";
       return "Fair";
     }
@@ -84,6 +140,104 @@
       return "";
     }
 
+    function normalizeDate(raw) {
+      const s = raw.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const uk = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (uk) {
+        return `${uk[3]}-${uk[2].padStart(2, "0")}-${uk[1].padStart(2, "0")}`;
+      }
+      return null;
+    }
+
+    function readCache(key) {
+      try {
+        const raw = localStorage.getItem(CACHE_PREFIX + key);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function writeCache(key, value) {
+      try {
+        localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(value));
+      } catch {
+        // Ignore storage quota issues
+      }
+    }
+
+    async function fetchWeather(place, date) {
+      const cacheKey = `${place.toLowerCase()}|${date}`;
+      const cached = readCache(cacheKey);
+      if (cached) return { ...cached, fromCache: true };
+
+      const geoRes = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&count=1&language=en&format=json`
+      );
+      if (!geoRes.ok) throw new Error(`Geocoding error (HTTP ${geoRes.status})`);
+      const geoData = await geoRes.json();
+      if (!geoData.results || geoData.results.length === 0) {
+        throw new Error(`Location not found: "${place}"`);
+      }
+
+      const loc = geoData.results[0];
+      const label = [loc.name, loc.admin1, loc.country].filter(Boolean).join(", ");
+
+      // Keep mm on the request (confirmed reliable) and convert to inches in JS
+      const wxRes = await fetch(
+        `https://archive-api.open-meteo.com/v1/archive` +
+        `?latitude=${loc.latitude}&longitude=${loc.longitude}` +
+        `&start_date=${date}&end_date=${date}` +
+        `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant` +
+        `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`
+      );
+      const wxData = await wxRes.json();
+      if (!wxRes.ok || wxData.error) {
+        throw new Error(wxData.reason || `Weather API error (HTTP ${wxRes.status})`);
+      }
+      if (!wxData.daily || wxData.daily.temperature_2m_max[0] === null) {
+        throw new Error("No archive data yet for that date");
+      }
+
+      const maxF = Math.round(wxData.daily.temperature_2m_max[0]);
+      const minF = Math.round(wxData.daily.temperature_2m_min[0]);
+      const precipMm = Number(wxData.daily.precipitation_sum[0] ?? 0);
+      const precipIn = precipMm / 25.4;
+      const code = wxData.daily.weather_code[0] ?? 0;
+      const windMax = Math.round(wxData.daily.wind_speed_10m_max[0] ?? 0);
+      const gustMax = Math.round(wxData.daily.wind_gusts_10m_max[0] ?? 0);
+      const windDir = degreesToCompass(wxData.daily.wind_direction_10m_dominant[0]);
+
+      const condition = simplifyCondition(code, precipIn);
+      const windNote = windLabel(gustMax);
+      const headline = windNote ? `${condition} · ${windNote}` : condition;
+
+      const record = {
+        label,
+        date,
+        maxF,
+        minF,
+        precipIn,
+        windMax,
+        gustMax,
+        windDir,
+        headline,
+        calcLine: [
+          `${headline} · High ${maxF}°F / Low ${minF}°F`,
+          `${precipIn.toFixed(2)} in`,
+          `Wind ${windMax} mph (gusts ${gustMax} mph)${windDir ? " " + windDir : ""}`
+        ].join("\t")
+      };
+
+      writeCache(cacheKey, record);
+      return { ...record, fromCache: false };
+    }
+
+    // Single lookup
+    const resultEl = document.getElementById("result");
+    const btn = document.getElementById("go");
+
     btn.addEventListener("click", async () => {
       const place = document.getElementById("place").value.trim();
       const date = document.getElementById("date").value;
@@ -98,53 +252,85 @@
       resultEl.textContent = "Looking up weather…";
 
       try {
-        // 1. Convert city/town to coordinates
-        const geoRes = await fetch(
-          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&count=1&language=en&format=json`
-        );
-        const geoData = await geoRes.json();
-        if (!geoData.results || geoData.results.length === 0) {
-          throw new Error(`Could not find "${place}". Try adding a country or region.`);
-        }
-
-        const loc = geoData.results[0];
-        const label = [loc.name, loc.admin1, loc.country].filter(Boolean).join(", ");
-
-        // 2. Fetch historical daily weather in Fahrenheit and mph
-        const wxRes = await fetch(
-          `https://archive-api.open-meteo.com/v1/archive` +
-          `?latitude=${loc.latitude}&longitude=${loc.longitude}` +
-          `&start_date=${date}&end_date=${date}` +
-          `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant` +
-          `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`
-        );
-        const wxData = await wxRes.json();
-        if (!wxData.daily || wxData.daily.temperature_2m_max[0] === null) {
-          throw new Error("No archive data available for that date yet (try a few days earlier).");
-        }
-
-        const maxF = Math.round(wxData.daily.temperature_2m_max[0]);
-        const minF = Math.round(wxData.daily.temperature_2m_min[0]);
-        const precip = wxData.daily.precipitation_sum[0] ?? 0;
-        const code = wxData.daily.weather_code[0] ?? 0;
-        const windMax = Math.round(wxData.daily.wind_speed_10m_max[0] ?? 0);
-        const gustMax = Math.round(wxData.daily.wind_gusts_10m_max[0] ?? 0);
-        const windDir = degreesToCompass(wxData.daily.wind_direction_10m_dominant[0]);
-
-        const condition = simplifyCondition(code, precip);
-        const windNote = windLabel(gustMax);
-        const headline = windNote ? `${condition} · ${windNote}` : condition;
-
+        const wx = await fetchWeather(place, date);
         resultEl.innerHTML = `
-          <div><strong>${label}</strong> — ${date}</div>
-          <div class="summary">${headline} · High ${maxF}°F / Low ${minF}°F</div>
-          <div class="meta">Precipitation: ${precip} mm</div>
-          <div class="meta">Wind: up to ${windMax} mph (gusts ${gustMax} mph)${windDir ? ` from ${windDir}` : ""}</div>
+          <div><strong>${wx.label}</strong> — ${wx.date}${wx.fromCache ? " (cached)" : ""}</div>
+          <div class="summary">${wx.headline} · High ${wx.maxF}°F / Low ${wx.minF}°F</div>
+          <div class="meta">Precipitation: ${wx.precipIn.toFixed(2)} in</div>
+          <div class="meta">Wind: up to ${wx.windMax} mph (gusts ${wx.gustMax} mph)${wx.windDir ? ` from ${wx.windDir}` : ""}</div>
         `;
       } catch (err) {
         resultEl.innerHTML = `<span class="error">${err.message}</span>`;
       } finally {
         btn.disabled = false;
+      }
+    });
+
+    // Batch Calc paste mode
+    const runBatchBtn = document.getElementById("runBatch");
+    const copyBatchBtn = document.getElementById("copyBatch");
+    const batchStatusEl = document.getElementById("batchStatus");
+    const batchOutputEl = document.getElementById("batchOutput");
+
+    runBatchBtn.addEventListener("click", async () => {
+      const rawLines = document.getElementById("batchInput").value.split(/\r?\n/);
+      const outLines = [];
+      let done = 0;
+      let errors = 0;
+
+      runBatchBtn.disabled = true;
+      copyBatchBtn.disabled = true;
+      batchStatusEl.style.display = "block";
+      batchOutputEl.value = "";
+
+      for (let i = 0; i < rawLines.length; i++) {
+        const line = rawLines[i].trim();
+        if (!line) {
+          outLines.push("");
+          continue;
+        }
+
+        const parts = line.includes("\t") ? line.split("\t") : line.split(",");
+        const place = (parts[0] || "").trim();
+        const isoDate = normalizeDate(parts[1] || "");
+
+        batchStatusEl.textContent = `Processing row ${i + 1} of ${rawLines.length}…`;
+
+        if (!place || !isoDate) {
+          outLines.push(`ERROR: Invalid row (${line})`);
+          errors++;
+          continue;
+        }
+
+        try {
+          const wx = await fetchWeather(place, isoDate);
+          outLines.push(wx.calcLine);
+          done++;
+          if (!wx.fromCache) await sleep(200);
+        } catch (err) {
+          outLines.push(`ERROR: ${err.message}`);
+          errors++;
+        }
+      }
+
+      batchOutputEl.value = outLines.join("\n");
+      batchStatusEl.innerHTML =
+        `Completed: <strong>${done}</strong> row(s)` +
+        (errors ? ` · <span class="error">${errors} error(s)</span>` : "");
+      copyBatchBtn.disabled = outLines.length === 0;
+      runBatchBtn.disabled = false;
+    });
+
+    copyBatchBtn.addEventListener("click", async () => {
+      const text = batchOutputEl.value;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        batchStatusEl.innerHTML += " · <strong>Copied to clipboard.</strong>";
+      } catch {
+        batchOutputEl.select();
+        document.execCommand("copy");
+        batchStatusEl.innerHTML += " · <strong>Selected for copy.</strong>";
       }
     });
   </script>
