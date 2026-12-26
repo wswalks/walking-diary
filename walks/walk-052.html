@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Walk 52 - Uplawmoor and Lochibo Hills and on to Dunlop | Walking Diary</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="site-nav"><div class="wrap">
+  <a class="brand" href="../index.html">Walking Diary</a>
+  <a href="../index.html">Home</a>
+  <a href="../map.html">Map</a>
+  <a href="../photos.html">Photos</a>
+</div></nav>
+
+<main class="wrap">
+  <header class="walk-head">
+    <p class="sub">2 June 2022</p>
+    <h1>Walk 52 - Uplawmoor and Lochibo Hills and on to Dunlop</h1>
+    <p class="sub">Barrhead, East Ayrshire/East Renfrewshire</p>
+  </header>
+
+  <dl class="stats">
+    <div><dt>Distance</dt><dd>9.3 mi</dd></div>
+    <div><dt>Time taken</dt><dd>3h 53m</dd></div>
+    <div><dt>Ascent</dt><dd>712 ft</dd></div>
+    <div><dt>Descent</dt><dd>673 ft</dd></div>
+    <div><dt>Walk rating</dt><dd>115 &middot; Moderately Strenuous</dd></div>
+    <div><dt>Weather</dt><dd>High 62°F / Low 43°F · Precip 0.07 in · Wind 7 mph (gusts 17 mph) S</dd></div>
+  </dl>
+
+  <div class="walk-bar">
+    <a id="prevWalk" class="bar-prev" href="#" hidden>&larr; Previous walk</a>
+    <div class="bar-actions">
+      <a class="download" href="../gpx/walk-052.gpx" download>Download GPX</a>
+      <a class="download" href="https://map.walkdiary.co.uk/?walk=52">View on map</a>
+    </div>
+    <a id="nextWalk" class="bar-next" href="#" hidden>Next walk &rarr;</a>
+  </div>
+
+  <figure class="hero-photo">
+    <img src="../Images/walk-052-main.jpeg" alt="Uplawmoor and Caplaw Dam from the Lochlibo hills" loading="lazy">
+    <figcaption>Uplawmoor and Caplaw Dam from the Lochlibo hills</figcaption>
+  </figure>
+
+  <article>
+    <h2>Notes</h2>
+    <p>A rolling countryside route from Uplawmoor around the Lochlibo Hills before continuing along quiet minor roads to Dunlop.</p>
+  </article>
+
+</main>
+
+<footer><div class="wrap">Walking Diary</div></footer>
+
+<script src="../walks.js"></script>
+<script>
+/* Previous/Next links are worked out from walks.js, in date order, so they
+   always follow your real sequence, including solo walks such as 186.5. */
+(function () {
+  var base = function (p) { return p.split("/").pop().replace(/\.html$/, ""); };
+  var here = base(location.pathname);
+  var list = WALKS.slice().sort(function (a, b) {
+    return a.date.localeCompare(b.date) || base(a.file).localeCompare(base(b.file));
+  });
+  var i = -1;
+  for (var k = 0; k < list.length; k++) { if (base(list[k].file) === here) { i = k; break; } }
+  if (i < 0) return;
+  var prev = list[i - 1], next = list[i + 1];
+  var a = document.getElementById("prevWalk"), b = document.getElementById("nextWalk");
+  if (prev) { a.href = "../" + prev.file; a.title = prev.title; a.hidden = false; } else { a.remove(); }
+  if (next) { b.href = "../" + next.file; b.title = next.title; b.hidden = false; } else { b.remove(); }
+})();
+</script>
+</body>
+</html>
