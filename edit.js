@@ -1,0 +1,144 @@
+/* Private notes editor for Walking Diary walk pages.
+ *
+ * Visitors see nothing: the Edit button only appears in a browser that holds
+ * your GitHub token. Without that token nobody can save a change, so the
+ * site stays read-only for everyone else.
+ *
+ * Set up once per browser:   open any walk page and add  #edit-setup  to the address.
+ * Switch off in a browser:   add  #edit-off  to the address.
+ */
+(function () {
+  var OWNER = "wswalks", REPO = "walking-diary", BRANCH = "";   // BRANCH "" = the repo's default branch
+  var KEY = "wd_edit_token";
+  var API = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/";
+
+  function get() { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
+  function put(v) { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); return true; } catch (e) { return false; } }
+  function el(tag, attrs, text) {
+    var n = document.createElement(tag);
+    for (var k in (attrs || {})) n.setAttribute(k, attrs[k]);
+    if (text) n.textContent = text;
+    return n;
+  }
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function toB64(str) { var b = new TextEncoder().encode(str), s = ""; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); }
+  function fromB64(b64) { var s = atob(b64.replace(/\s/g, "")), b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return new TextDecoder().decode(b); }
+  function headers(token) { return { "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json" }; }
+
+  var css = el("style");
+  css.textContent =
+    ".wd-edit-btn,.wd-btn{font:600 .85rem var(--sans,system-ui,sans-serif);padding:.4rem .9rem;border-radius:3px;border:1px solid var(--heather,#6b4a7a);background:var(--heather,#6b4a7a);color:var(--surface,#fff);cursor:pointer}" +
+    ".wd-btn.secondary,.wd-edit-btn{background:transparent;color:var(--heather,#6b4a7a)}" +
+    ".wd-edit-btn{margin-left:.75rem;vertical-align:middle}" +
+    ".wd-area{width:100%;min-height:12rem;padding:.7rem;font:1rem/1.6 var(--sans,system-ui,sans-serif);color:var(--ink,#222);background:var(--bg,#fff);border:1px solid var(--line,#ccc);border-radius:3px;resize:vertical;box-sizing:border-box}" +
+    ".wd-row{display:flex;gap:.6rem;flex-wrap:wrap;margin:.6rem 0;align-items:center}" +
+    ".wd-msg{font:.9rem var(--sans,system-ui,sans-serif);color:var(--muted,#555)}" +
+    ".wd-msg.err{color:#b3261e}" +
+    ".wd-panel{max-width:40rem;margin:1rem auto;padding:1rem 1.25rem;border:1px solid var(--line,#ccc);background:var(--surface,#fff);border-radius:3px;font-family:var(--sans,system-ui,sans-serif)}" +
+    ".wd-panel input{width:100%;padding:.6rem;font:1rem monospace;box-sizing:border-box;margin:.5rem 0}";
+  document.head.appendChild(css);
+
+  /* ---- one-off setup / switch off, driven by the address hash ---- */
+  function hashActions() {
+    if (location.hash === "#edit-off") {
+      put("");
+      alert("Editing is switched off in this browser.");
+      history.replaceState(null, "", location.pathname + location.search);
+      return;
+    }
+    if (location.hash === "#edit-setup") {
+      var panel = el("div", { "class": "wd-panel" });
+      panel.appendChild(el("h2", {}, "Switch on editing in this browser"));
+      panel.appendChild(el("p", { "class": "wd-msg" }, "Paste your GitHub token (fine-grained, this repository only, Contents: read and write). It is kept only in this browser."));
+      var inp = el("input", { type: "password", autocomplete: "off", placeholder: "github_pat_..." });
+      var msg = el("p", { "class": "wd-msg" });
+      var go = el("button", { "class": "wd-btn", type: "button" }, "Check and save");
+      go.onclick = function () {
+        var t = inp.value.trim();
+        if (!t) { msg.textContent = "Paste the token first."; return; }
+        msg.className = "wd-msg"; msg.textContent = "Checking...";
+        fetch("https://api.github.com/repos/" + OWNER + "/" + REPO, { headers: headers(t) }).then(function (r) {
+          if (!r.ok) throw new Error("GitHub said " + r.status + ". Check the token and its repository access.");
+          return r.json();
+        }).then(function (j) {
+          if (j.permissions && !j.permissions.push) throw new Error("That token can read the repository but not write to it.");
+          if (!put(t)) throw new Error("This browser would not store the token (private browsing?).");
+          location.hash = ""; location.reload();
+        }).catch(function (e) { msg.className = "wd-msg err"; msg.textContent = e.message; });
+      };
+      panel.appendChild(inp); panel.appendChild(go); panel.appendChild(msg);
+      var main = document.querySelector("main") || document.body;
+      main.insertBefore(panel, main.firstChild);
+    }
+  }
+  hashActions();
+  window.addEventListener("hashchange", hashActions);
+
+  /* ---- the editor itself: walk pages only, and only with a token ---- */
+  var token = get();
+  if (!token) return;
+  var art = document.querySelector("article");
+  var h2 = art && art.querySelector("h2");
+  if (!art || !h2) return;
+  var rel = location.pathname.replace(/^\//, "");          // e.g. walks/walk-001.html
+  if (!/^walks\/walk-[\d-]+\.html$/.test(rel)) return;
+
+  var btn = el("button", { "class": "wd-edit-btn", type: "button" }, "Edit notes");
+  h2.appendChild(btn);
+
+  btn.onclick = function () {
+    var paras = [].map.call(art.querySelectorAll("p:not(.wd-msg)"), function (p) { return p.textContent.trim(); });
+    var holder = el("div");
+    var ta = el("textarea", { "class": "wd-area", "aria-label": "Notes" });
+    ta.value = paras.join("\n\n");
+    var row = el("div", { "class": "wd-row" });
+    var save = el("button", { "class": "wd-btn", type: "button" }, "Save");
+    var cancel = el("button", { "class": "wd-btn secondary", type: "button" }, "Cancel");
+    var msg = el("span", { "class": "wd-msg" }, "Leave a blank line between paragraphs.");
+    row.appendChild(save); row.appendChild(cancel); row.appendChild(msg);
+    holder.appendChild(ta); holder.appendChild(row);
+    var hidden = [].slice.call(art.querySelectorAll("p:not(.wd-msg)"));
+    hidden.forEach(function (p) { p.style.display = "none"; });
+    btn.style.display = "none";
+    art.appendChild(holder);
+    ta.focus();
+
+    function close() { holder.remove(); hidden.forEach(function (p) { p.style.display = ""; }); btn.style.display = ""; }
+    cancel.onclick = close;
+
+    save.onclick = function () {
+      var newParas = ta.value.split(/\n\s*\n/).map(function (s) { return s.replace(/\s*\n\s*/g, " ").trim(); }).filter(Boolean);
+      if (!newParas.length) { msg.className = "wd-msg err"; msg.textContent = "The notes cannot be empty."; return; }
+      save.disabled = cancel.disabled = true;
+      msg.className = "wd-msg"; msg.textContent = "Saving...";
+      var url = API + rel + (BRANCH ? "?ref=" + encodeURIComponent(BRANCH) : "");
+      fetch(url, { headers: headers(token), cache: "no-store" }).then(function (r) {
+        if (r.status === 401) throw new Error("GitHub rejected the token. Use #edit-setup to enter a new one.");
+        if (!r.ok) throw new Error("Could not read the page from GitHub (" + r.status + ").");
+        return r.json();
+      }).then(function (file) {
+        var html = fromB64(file.content);
+        var block = '  <article>\n    <h2>Notes</h2>\n' + newParas.map(function (p) { return "    <p>" + esc(p) + "</p>"; }).join("\n") + "\n  </article>";
+        var out;
+        if (/<article>[\s\S]*?<\/article>/.test(html)) out = html.replace(/<article>[\s\S]*?<\/article>/, function () { return block.trim(); });
+        else out = html.replace(/<\/main>/, function () { return block + "\n\n</main>"; });
+        if (out === html) throw new Error("No change to save.");
+        var body = { message: "Edit notes: " + rel.replace("walks/", ""), content: toB64(out), sha: file.sha };
+        if (BRANCH) body.branch = BRANCH;
+        return fetch(API + rel, { method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, headers(token)), body: JSON.stringify(body) });
+      }).then(function (r) {
+        if (r.status === 409 || r.status === 422) throw new Error("The page changed on GitHub meanwhile. Reload and try again.");
+        if (r.status === 403 || r.status === 404) throw new Error("GitHub would not allow the save (" + r.status + "). Check the token's repository and Contents permission.");
+        if (!r.ok) throw new Error("Save failed (" + r.status + ").");
+        art.querySelectorAll("p:not(.wd-msg)").forEach(function (p) { p.remove(); });
+        newParas.forEach(function (t) { var p = el("p", {}, t); art.insertBefore(p, holder); });
+        holder.remove(); btn.style.display = "";
+        var note = el("p", { "class": "wd-msg" }, "Saved. The live site updates in about a minute.");
+        art.appendChild(note); setTimeout(function () { note.remove(); }, 8000);
+      }).catch(function (e) {
+        save.disabled = cancel.disabled = false;
+        msg.className = "wd-msg err"; msg.textContent = e.message || "Save failed.";
+      });
+    };
+  };
+})();

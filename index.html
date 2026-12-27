@@ -185,7 +185,7 @@
   // tags
   const tagCount = {};
   walks.forEach(w => tagsOf(w).forEach(t => tagCount[t] = (tagCount[t] || 0) + 1));
-  const allTags = Object.keys(tagCount).sort((a,b) => tagCount[b] - tagCount[a] || a.localeCompare(b));
+  const allTags = Object.keys(tagCount).sort((a,b) => a.localeCompare(b, "en", {sensitivity:"base"}));
   const activeTags = new Set();
 
   function renderTags(){
