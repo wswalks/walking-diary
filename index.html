@@ -57,20 +57,6 @@
     .home-main{grid-column:1;grid-row:1}
     .home-side summary{display:none}
   }
-  .intro .intro-contact{margin-top:1rem}
-  .feedback{margin-top:1rem;font-family:var(--sans)}
-  .feedback summary{display:inline-block;cursor:pointer;list-style:none;font-size:.95rem;font-weight:600;color:var(--surface);background:var(--heather);padding:.55rem 1rem;border-radius:3px}
-  .feedback summary::-webkit-details-marker{display:none}
-  .feedback summary:hover{background:var(--bracken)}
-  .feedback form{margin-top:.8rem;max-width:30rem;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1rem}
-  .feedback label{display:block;font-size:.85rem;color:var(--muted);margin:.6rem 0 .2rem}
-  .feedback label:first-child{margin-top:0}
-  .feedback input,.feedback textarea{width:100%;box-sizing:border-box;font:1rem var(--sans);padding:.5rem .6rem;border:1px solid var(--line);border-radius:3px;background:#fff}
-  .feedback textarea{min-height:7rem;resize:vertical}
-  .feedback button{margin-top:.8rem;font:600 .95rem var(--sans);color:var(--surface);background:var(--heather);border:0;border-radius:3px;padding:.55rem 1rem;cursor:pointer}
-  .feedback button:disabled{opacity:.6;cursor:default}
-  .feedback .fb-msg{margin:.8rem 0 0;font-size:.9rem}
-  .feedback .fb-hp{position:absolute;left:-9999px;height:0;overflow:hidden}
 </style>
 </head>
 <body class="home">
@@ -85,21 +71,6 @@
   <header class="intro">
     <h1>Walking Diary</h1>
     <p>Notes, photos and routes from every walk, in the order walked.</p>
-    <details class="feedback" id="feedback">
-      <summary>Send feedback</summary>
-      <form id="fb-form" action="https://formspree.io/f/mbgyqbbb" method="POST">
-        <label for="fb-name">Your name (optional)</label>
-        <input id="fb-name" name="name" type="text" autocomplete="name">
-        <label for="fb-email">Your email (so I can reply)</label>
-        <input id="fb-email" name="email" type="email" autocomplete="email" required>
-        <label for="fb-message">Message</label>
-        <textarea id="fb-message" name="message" required></textarea>
-        <div class="fb-hp" aria-hidden="true"><label>Leave this empty <input name="_gotcha" type="text" tabindex="-1" autocomplete="off"></label></div>
-        <input type="hidden" name="_subject" value="Walking Diary feedback">
-        <button type="submit">Send</button>
-        <p class="fb-msg" id="fb-msg" role="status"></p>
-      </form>
-    </details>
     <div class="totals" id="totals"></div>
   </header>
 
@@ -151,8 +122,6 @@
 
 <script src="walks.js"></script>
 <script>
-  
-
   const UNIT = "mi";   // change to "km" if you record kilometres
   const HEIGHT = "ft";
   const walks = [...WALKS].sort((a,b) => b.date.localeCompare(a.date));
@@ -290,5 +259,6 @@
   renderTags();
   render();
 </script>
+<script data-goatcounter="https://walkdiary.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
