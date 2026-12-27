@@ -149,7 +149,7 @@
   document.getElementById("totals").innerHTML =
     `<div><b>${withBuddy}</b><span>walks (${walks.length})</span></div>` +
     `<div><b>${total.toFixed(1)} ${UNIT}</b><span>walked in total</span></div>` +
-    `<div><b>${num(totalAscent)} ${HEIGHT}</b><span>total ascent</span></div>`;
+    `<div><b>${num(totalAscent)} ${HEIGHT}${HEIGHT === "ft" ? ` (${(totalAscent / 5280).toFixed(2)} mi)` : ""}</b><span>total ascent</span></div>`;
 
   // yearly totals
   const byYear = {};
