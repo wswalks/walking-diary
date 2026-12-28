@@ -48,6 +48,23 @@
   .home-side summary{font:600 1rem var(--sans);padding:.6rem 0;cursor:pointer}
   .home-side .distbar,.home-side .tagbar{margin:1rem 0 .5rem}
   .home-side .tagbar{border-top:1px solid var(--line);padding-top:1rem}
+  .home-side .contactbar{margin:1rem 0 0;border-top:1px solid var(--line);padding-top:1rem}
+  .contact-btn{font:500 .85rem var(--sans);color:var(--muted);background:none;border:1px solid var(--line);border-radius:999px;padding:.3rem .9rem;cursor:pointer}
+  .contact-btn:hover{color:var(--ink);border-color:var(--muted)}
+  dialog.contact{border:1px solid var(--line);border-radius:6px;padding:1.25rem;background:var(--surface);color:var(--ink);width:min(30rem,calc(100vw - 2rem));font-family:var(--sans)}
+  dialog.contact::backdrop{background:rgba(0,0,0,.45)}
+  dialog.contact h2{margin:0 0 .25rem;font-size:1.2rem}
+  dialog.contact p.lead{margin:0 0 .5rem;font-size:.9rem;color:var(--muted)}
+  dialog.contact label{display:block;font-size:.85rem;color:var(--muted);margin:.7rem 0 .2rem}
+  dialog.contact input,dialog.contact textarea{width:100%;box-sizing:border-box;font:1rem var(--sans);padding:.5rem .6rem;border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--ink)}
+  dialog.contact textarea{min-height:7rem;resize:vertical}
+  dialog.contact .actions{display:flex;gap:.6rem;margin-top:1rem}
+  dialog.contact .actions button{font:600 .95rem var(--sans);border-radius:3px;padding:.55rem 1rem;cursor:pointer;border:1px solid var(--heather)}
+  dialog.contact .actions .send{color:var(--surface);background:var(--heather)}
+  dialog.contact .actions .cancel{color:var(--heather);background:none}
+  dialog.contact .actions button:disabled{opacity:.6;cursor:default}
+  dialog.contact .cf-msg{margin:.8rem 0 0;font-size:.9rem;min-height:1.2em}
+  dialog.contact .cf-hp{position:absolute;left:-9999px;height:0;overflow:hidden}
   .home-side .chips{gap:.4rem}
   .home-side .chip{font-size:.8rem;padding:.25rem .6rem}
   .home-side .range input{width:4.5rem}
@@ -107,6 +124,9 @@
     </div>
   </section>
 
+  <section class="contactbar" id="contactbar">
+    <button type="button" class="contact-btn" id="contactOpen">Contact</button>
+  </section>
 
   <section class="tagbar" id="tagbar" hidden>
     <h2>Tags</h2>
@@ -120,7 +140,67 @@
 
 <footer><div class="wrap">Walking Diary</div></footer>
 
+<dialog class="contact" id="contactDlg" aria-labelledby="cf-title">
+  <form id="cf-form" action="https://formspree.io/f/mbgyqbbb" method="POST">
+    <h2 id="cf-title">Contact</h2>
+    <p class="lead">Feedback and comments are welcome.</p>
+    <label for="cf-name">Your name (optional)</label>
+    <input id="cf-name" name="name" type="text" autocomplete="name">
+    <label for="cf-email">Your email (so I can reply)</label>
+    <input id="cf-email" name="email" type="email" autocomplete="email" required>
+    <label for="cf-message">Message</label>
+    <textarea id="cf-message" name="message" required></textarea>
+    <div class="cf-hp" aria-hidden="true"><label>Leave this empty <input name="_gotcha" type="text" tabindex="-1" autocomplete="off"></label></div>
+    <input type="hidden" name="_subject" value="Walking Diary contact">
+    <div class="actions">
+      <button type="submit" class="send">Send</button>
+      <button type="button" class="cancel" id="cf-close">Close</button>
+    </div>
+    <p class="cf-msg" id="cf-msg" role="status"></p>
+  </form>
+</dialog>
+
 <script src="walks.js"></script>
+<script>
+  /* Contact form: opens as a pop-up and sends to Formspree, so the visitor stays on the page. */
+  (function () {
+    const dlg = document.getElementById("contactDlg");
+    const form = document.getElementById("cf-form");
+    const msg = document.getElementById("cf-msg");
+    const send = form.querySelector(".send");
+    const open = () => {
+      msg.textContent = "";
+      send.disabled = false;
+      if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    };
+    const close = () => { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); };
+    document.getElementById("contactOpen").addEventListener("click", open);
+    document.getElementById("cf-close").addEventListener("click", close);
+    dlg.addEventListener("click", e => { if (e.target === dlg) close(); });   // click outside the box
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      send.disabled = true;
+      msg.textContent = "Sending...";
+      try {
+        const r = await fetch(form.action, {
+          method: "POST",
+          body: new FormData(form),
+          headers: { Accept: "application/json" }
+        });
+        if (r.ok) {
+          form.reset();
+          msg.textContent = "Thank you, your message has been sent.";
+        } else {
+          msg.textContent = "Sorry, that did not send. Please try again later.";
+          send.disabled = false;
+        }
+      } catch (err) {
+        msg.textContent = "Sorry, that did not send. Please check your connection and try again.";
+        send.disabled = false;
+      }
+    });
+  })();
+</script>
 <script>
   const UNIT = "mi";   // change to "km" if you record kilometres
   const HEIGHT = "ft";
