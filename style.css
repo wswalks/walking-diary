@@ -129,3 +129,10 @@ article p{
   .bar-prev{grid-column:1;grid-row:2}
   .bar-next{grid-column:2;grid-row:2}
 }
+
+/* narrow phones: keep the five menu items on one line */
+@media (max-width: 480px) {
+  .site-nav .wrap { gap: .85rem; }
+  .site-nav .brand { font-size: 1rem; }
+  .site-nav a { font-size: .9rem; }
+}
