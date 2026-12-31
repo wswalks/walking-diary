@@ -21,6 +21,16 @@
     return n;
   }
   function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  /* **bold** in the editor  <->  <strong>bold</strong> on the page */
+  function mark(s) { return esc(s).replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>"); }
+  function unmark(p) {
+    var out = "";
+    [].forEach.call(p.childNodes, function (n) {
+      if (n.nodeType === 1 && /^(STRONG|B)$/.test(n.nodeName)) out += "**" + n.textContent + "**";
+      else out += n.textContent;
+    });
+    return out.trim();
+  }
   function toB64(str) { var b = new TextEncoder().encode(str), s = ""; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); }
   function fromB64(b64) { var s = atob(b64.replace(/\s/g, "")), b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return new TextDecoder().decode(b); }
   function headers(token) { return { "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json" }; }
@@ -31,6 +41,7 @@
     ".wd-btn.secondary,.wd-edit-btn{background:transparent;color:var(--heather,#6b4a7a)}" +
     ".wd-edit-btn{margin-left:.75rem;vertical-align:middle}" +
     ".wd-area{width:100%;min-height:12rem;padding:.7rem;font:1rem/1.6 var(--sans,system-ui,sans-serif);color:var(--ink,#222);background:var(--bg,#fff);border:1px solid var(--line,#ccc);border-radius:3px;resize:vertical;box-sizing:border-box}" +
+    ".wd-bold{font:700 1rem Georgia,serif;min-width:2.6rem;padding:.35rem .7rem}" +
     ".wd-row{display:flex;gap:.6rem;flex-wrap:wrap;margin:.6rem 0;align-items:center}" +
     ".wd-msg{font:.9rem var(--sans,system-ui,sans-serif);color:var(--muted,#555)}" +
     ".wd-msg.err{color:#b3261e}" +
@@ -87,16 +98,37 @@
   h2.appendChild(btn);
 
   btn.onclick = function () {
-    var paras = [].map.call(art.querySelectorAll("p:not(.wd-msg)"), function (p) { return p.textContent.trim(); });
+    var paras = [].map.call(art.querySelectorAll("p:not(.wd-msg)"), function (p) { return unmark(p); });
     var holder = el("div");
     var ta = el("textarea", { "class": "wd-area", "aria-label": "Notes" });
     ta.value = paras.join("\n\n");
+    var bar = el("div", { "class": "wd-row" });
+    var boldBtn = el("button", { "class": "wd-btn secondary wd-bold", type: "button", "aria-label": "Make the selected words bold", title: "Bold (select words first)" }, "B");
+    bar.appendChild(boldBtn);
+    bar.appendChild(el("span", { "class": "wd-msg" }, "Select some words, then tap B."));
+    boldBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    function makeBold() {
+      var s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
+      if (s === e) {                                   /* nothing selected: drop in an empty pair */
+        ta.value = v.slice(0, s) + "****" + v.slice(e);
+        ta.focus(); ta.setSelectionRange(s + 2, s + 2); return;
+      }
+      var sel = v.slice(s, e);
+      if (v.slice(s - 2, s) === "**" && v.slice(e, e + 2) === "**") {          /* already bold: undo it */
+        ta.value = v.slice(0, s - 2) + sel + v.slice(e + 2);
+        ta.focus(); ta.setSelectionRange(s - 2, e - 2); return;
+      }
+      ta.value = v.slice(0, s) + "**" + sel + "**" + v.slice(e);
+      ta.focus(); ta.setSelectionRange(s + 2, e + 2);
+    }
+    boldBtn.onclick = makeBold;
+    ta.addEventListener("keydown", function (e) { if ((e.metaKey || e.ctrlKey) && (e.key === "b" || e.key === "B")) { e.preventDefault(); makeBold(); } });
     var row = el("div", { "class": "wd-row" });
     var save = el("button", { "class": "wd-btn", type: "button" }, "Save");
     var cancel = el("button", { "class": "wd-btn secondary", type: "button" }, "Cancel");
     var msg = el("span", { "class": "wd-msg" }, "Leave a blank line between paragraphs.");
     row.appendChild(save); row.appendChild(cancel); row.appendChild(msg);
-    holder.appendChild(ta); holder.appendChild(row);
+    holder.appendChild(bar); holder.appendChild(ta); holder.appendChild(row);
     var hidden = [].slice.call(art.querySelectorAll("p:not(.wd-msg)"));
     hidden.forEach(function (p) { p.style.display = "none"; });
     btn.style.display = "none";
@@ -118,7 +150,7 @@
         return r.json();
       }).then(function (file) {
         var html = fromB64(file.content);
-        var block = '  <article>\n    <h2>Notes</h2>\n' + newParas.map(function (p) { return "    <p>" + esc(p) + "</p>"; }).join("\n") + "\n  </article>";
+        var block = '  <article>\n    <h2>Notes</h2>\n' + newParas.map(function (p) { return "    <p>" + mark(p) + "</p>"; }).join("\n") + "\n  </article>";
         var out;
         if (/<article>[\s\S]*?<\/article>/.test(html)) out = html.replace(/<article>[\s\S]*?<\/article>/, function () { return block.trim(); });
         else out = html.replace(/<\/main>/, function () { return block + "\n\n</main>"; });
@@ -131,7 +163,7 @@
         if (r.status === 403 || r.status === 404) throw new Error("GitHub would not allow the save (" + r.status + "). Check the token's repository and Contents permission.");
         if (!r.ok) throw new Error("Save failed (" + r.status + ").");
         art.querySelectorAll("p:not(.wd-msg)").forEach(function (p) { p.remove(); });
-        newParas.forEach(function (t) { var p = el("p", {}, t); art.insertBefore(p, holder); });
+        newParas.forEach(function (t) { var p = el("p"); p.innerHTML = mark(t); art.insertBefore(p, holder); });
         holder.remove(); btn.style.display = "";
         var note = el("p", { "class": "wd-msg" }, "Saved. The live site updates in about a minute.");
         art.appendChild(note); setTimeout(function () { note.remove(); }, 8000);
