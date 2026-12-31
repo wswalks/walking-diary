@@ -102,7 +102,7 @@
   <section class="years" id="years" hidden>
     <h2>Year by year</h2>
     <div class="scroll"><table>
-      <thead><tr><th scope="col">Year</th><th scope="col">Walks</th><th scope="col">Distance</th><th scope="col">Ascent</th><th scope="col">Time</th></tr></thead>
+      <thead><tr><th scope="col">Year</th><th scope="col">Walks</th><th scope="col">Distance</th><th scope="col">Average</th><th scope="col">Ascent</th><th scope="col">Time</th></tr></thead>
       <tbody id="yearRows"></tbody>
     </table></div>
     <p class="filter-note" id="filterNote" hidden></p>
@@ -250,6 +250,7 @@
       return `<tr class="${y === yearFilter ? "on" : ""}">
         <td><button class="yr" data-year="${y}" aria-pressed="${y === yearFilter}">${y}</button></td>
         <td>${t.walks}</td><td>${t.dist.toFixed(1)} ${UNIT}</td>
+        <td>${(t.dist / t.walks).toFixed(1)} ${UNIT}</td>
         <td>${num(t.ascent)} ${HEIGHT}</td><td>${hm(t.mins)}</td></tr>`;
     }).join("");
     const note = document.getElementById("filterNote");
