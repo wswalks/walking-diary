@@ -83,6 +83,8 @@
       <label for="gallery">More photos (one per line, optional: file name | description)</label>
       <textarea id="gallery" placeholder="walk-001-1.jpeg&#10;walk-001-2.jpeg | The Lugar Water"></textarea>
       <label class="check"><input type="checkbox" id="mapLink" checked> Add a "View on map" button that opens this walk on the map</label>
+      <label for="w3w">what3words start address (optional, e.g. ///filled.count.soap)</label>
+      <input id="w3w" placeholder="///word.word.word" autocapitalize="none" autocorrect="off" spellcheck="false">
     </fieldset>
 
     <fieldset><legend>Notes</legend>
@@ -193,6 +195,7 @@ function read(){
     numStr: v("num"), id: idFor(v("num")), date: v("date"), title: v("title"), place: v("place"),
     dist: v("dist"), time, ascent: v("ascent"), descent: v("descent"),
     rating: v("rating"), ratingText: v("ratingText"), weather: v("weather"),
+    w3w: ($("w3w").value || "").trim().replace(/^.*what3words\.com\//i, "").replace(/^\/+/, "").toLowerCase(),
     map: $("mapLink").checked, mapParam: String(parseFloat(v("num"))),
     tags: [...new Set(v("tags").split(",").map(t => t.trim().toLowerCase()).filter(Boolean))],
     gpx: fixName(v("gpx"), "gpx"), main: fixName(v("mainPhoto"), MAIN_PHOTO_EXT), caption: v("mainCaption"),
@@ -245,6 +248,7 @@ function buildPage(d){
   const actions = [];
   if (d.gpx) actions.push(`      <a class="download" href="../${GPX_FOLDER}/${esc(d.gpx)}" download>Download GPX</a>`);
   if (d.map && d.mapParam && d.mapParam !== "NaN") actions.push(`      <a class="download" href="${MAP_URL}?walk=${esc(d.mapParam)}">View on map</a>`);
+  if (/^[a-z]+\.[a-z]+\.[a-z]+$/.test(d.w3w || "")) actions.push(`      <a class="download w3w" href="https://what3words.com/${d.w3w}" title="Start of the walk on what3words" aria-label="Start of the walk on what3words: ///${d.w3w}">///${d.w3w}</a>`);
   p.push(`  <div class="walk-bar">
     <a id="prevWalk" class="bar-prev" href="#" hidden>&larr; Previous walk</a>${actions.length ? `
     <div class="bar-actions">
