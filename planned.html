@@ -133,7 +133,7 @@
       function dot(pt, colour, label) {
         L.circleMarker(pt, { radius: 8, color: "#fff", weight: 2, fillColor: colour, fillOpacity: 1 }).addTo(map).bindTooltip(label);
       }
-      var loop = gap < 150;
+      var loop = gap < 50;
       if (loop) { dot(first, "#2e7d32", "Start / finish"); }
       else { dot(first, "#2e7d32", "Start"); dot(last, "#c62828", "Finish"); }
       map.fitBounds(line.getBounds(), { padding: [20, 20] });
