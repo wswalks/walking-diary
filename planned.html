@@ -59,7 +59,16 @@
     return;
   }
 
-  PLANNED.forEach(function (w, i) {
+  /* Walks whose name starts with a number ("1. New Cumnock", "2 - Dunlop", "3) Fenwick") are listed in number order.
+     Any without a number follow, in the order they appear in planned.js. */
+  function lead(t) { var m = /^\s*(\d+(?:\.\d+)?)\s*[.):\-]\s*\S/.exec(String(t || "")); return m ? parseFloat(m[1]) : Infinity; }
+  var order = PLANNED.map(function (w, i) { return i; }).sort(function (x, y) {
+    var a = lead(PLANNED[x].title), b = lead(PLANNED[y].title);
+    return a === b ? x - y : (a < b ? -1 : 1);
+  });
+
+  order.forEach(function (i) {
+    var w = PLANNED[i];
     var stats = [];
     var d = num(w.distance), a = num(w.ascent), de = num(w.descent);
     if (d !== null && w.distance !== "") stats.push(["Distance", (Math.round(d * 10) / 10) + " mi"]);
