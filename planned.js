@@ -11,6 +11,6 @@
  *          gpx          optional, the file name in the planned-gpx folder, e.g. "kilmaurs-circular.gpx"
  */
 const PLANNED = [
-      { title:"Round about Dunlop", place:"Dunlop, East Ayrshire", description:"Walk from Dunlop taking in Minnie Gemmell's walk, local woodland and The Wee Glen", distance:7.5, ascent:538, descent:436, gpx:"Round About Dunlop.gpx" },
-    { title:"New Cumnock", place:"New Cumnock, East Ayrshire", description:"A gentle stroll along Afton Water from New Cumnock, taking in country lanes and back via Knockshinnoch Lagoons", distance:7.6, ascent:190, descent:190, gpx:"new cumnock.gpx" },
+      { title:"2. Round about Dunlop", place:"Dunlop, East Ayrshire", description:"Walk from Dunlop taking in Minnie Gemmell's walk, local woodland and The Wee Glen", distance:7.5, ascent:538, descent:436, gpx:"Round About Dunlop.gpx" },
+    { title:"1. New Cumnock", place:"New Cumnock, East Ayrshire", description:"A gentle stroll along Afton Water from New Cumnock, taking in country lanes and back via Knockshinnoch Lagoons", distance:7.6, ascent:190, descent:190, gpx:"new cumnock.gpx" },
 ];
