@@ -50,6 +50,16 @@
   document.head.appendChild(css);
 
   /* ---- one-off setup / switch off, driven by the address hash ---- */
+  /* Walk pages were built before the Planned page existed: add its menu link here, once. */
+  (function () {
+    var nav = document.querySelector(".site-nav .wrap");
+    if (!nav || nav.querySelector('a[href$="planned.html"]')) return;
+    var photos = nav.querySelector('a[href$="photos.html"]');
+    var a = document.createElement("a");
+    a.href = photos ? photos.getAttribute("href").replace("photos.html", "planned.html") : "../planned.html"; a.textContent = "Planned";
+    if (photos && photos.nextSibling) nav.insertBefore(a, photos.nextSibling); else nav.appendChild(a);
+  })();
+
   function hashActions() {
     if (location.hash === "#edit-off") {
       put("");

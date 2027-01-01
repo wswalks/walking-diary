@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="robots" content="noindex">
+<title>Planned walk generator | Walking Diary</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .gen{max-width:52rem}
+  .gen h1{font-size:2rem;margin:2rem 0 .25rem}
+  .gen .hint{color:var(--muted);font-family:var(--sans);font-size:.9rem;margin:.25rem 0 1rem}
+  fieldset{border:1px solid var(--line);background:var(--surface);border-radius:3px;margin:1.25rem 0;padding:1rem 1.25rem}
+  legend{font-family:var(--sans);font-weight:700;padding:0 .4rem}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.75rem 1rem}
+  label{display:block;font-family:var(--sans);font-size:.85rem;color:var(--muted);margin:.5rem 0 .2rem}
+  input,textarea{width:100%;padding:.6rem .7rem;font:1rem var(--sans);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:3px;box-sizing:border-box}
+  textarea{min-height:9rem;resize:vertical;line-height:1.5}
+  .btns{display:flex;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
+  button{font:600 .95rem var(--sans);padding:.6rem 1.1rem;border-radius:3px;border:1px solid var(--heather);background:var(--heather);color:var(--surface);cursor:pointer}
+  button.secondary{background:transparent;color:var(--heather)}
+  #msg{font-family:var(--sans);color:#b3261e;min-height:1.4rem}
+  #out{display:none}
+  #out textarea{font:.8rem/1.4 ui-monospace,Menlo,monospace;min-height:7rem;white-space:pre}
+  .steps{font-family:var(--sans);font-size:.92rem;line-height:1.6}
+</style>
+</head>
+<body>
+<main class="wrap gen">
+  <h1>Planned walk generator</h1>
+  <p class="hint">Fill in the form and press Generate. Then paste the line it gives you into <b>planned.js</b> in your repository. Nothing is saved or uploaded from here.</p>
+
+  <form id="f" autocomplete="off">
+    <fieldset>
+      <legend>The walk</legend>
+      <label for="title">Walk name</label>
+      <input id="title" placeholder="Kilmaurs, Fenwick circular" required>
+      <label for="place">Place (optional)</label>
+      <input id="place" placeholder="Kilmaurs, East Ayrshire">
+      <label for="description">Description. Leave a blank line between paragraphs. Put **two stars** either side of words to make them bold.</label>
+      <textarea id="description"></textarea>
+      <div class="row">
+        <div><label for="distance">Distance (miles)</label><input id="distance" type="number" step="0.01" min="0" inputmode="decimal"></div>
+        <div><label for="ascent">Ascent (feet)</label><input id="ascent" type="number" step="1" min="0" inputmode="numeric"></div>
+        <div><label for="descent">Descent (feet)</label><input id="descent" type="number" step="1" min="0" inputmode="numeric"></div>
+      </div>
+      <label for="gpx">GPX file name (optional, e.g. kilmaurs-fenwick.gpx)</label>
+      <input id="gpx" placeholder="kilmaurs-fenwick.gpx" autocapitalize="none" autocorrect="off" spellcheck="false">
+    </fieldset>
+    <div class="btns"><button type="submit">Generate</button></div>
+    <p id="msg" role="alert"></p>
+  </form>
+
+  <section id="out" aria-live="polite">
+    <h2>1. Add this line to planned.js</h2>
+    <p class="hint">Open <b>planned.js</b> in your repository, tap the pencil, and paste it between the square brackets.</p>
+    <textarea id="line" readonly aria-label="Line for planned.js"></textarea>
+    <div class="btns"><button type="button" id="copy">Copy line</button></div>
+    <div id="gpxNote" class="steps"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function js(v){ return JSON.stringify(v); }
+$("f").addEventListener("submit", e => {
+  e.preventDefault();
+  const title = $("title").value.trim();
+  if (!title) { $("msg").textContent = "Please enter the walk name."; return; }
+  $("msg").textContent = "";
+  const place = $("place").value.trim();
+  const desc = $("description").value.split(/\n\s*\n/).map(s => s.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean).join("\n\n");
+  const n = id => { const v = $(id).value.trim(); return v === "" ? "" : Number(v); };
+  let gpx = $("gpx").value.trim().replace(/^.*\//, "");
+  if (gpx && !/\.gpx$/i.test(gpx)) gpx += ".gpx";
+  const parts = [`title:${js(title)}`];
+  if (place) parts.push(`place:${js(place)}`);
+  parts.push(`description:${js(desc)}`);
+  ["distance", "ascent", "descent"].forEach(k => { const v = n(k); if (v !== "") parts.push(`${k}:${v}`); });
+  if (gpx) parts.push(`gpx:${js(gpx)}`);
+  $("line").value = `  { ${parts.join(", ")} },`;
+  $("gpxNote").innerHTML = gpx
+    ? `<h2>2. Upload the GPX</h2><p>Upload <b>${gpx.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</b> to the <b>planned-gpx</b> folder in the walking-diary repository. The name must match exactly, including capitals.</p>`
+    : "";
+  $("out").style.display = "block";
+  $("out").scrollIntoView({behavior: "smooth"});
+});
+$("copy").addEventListener("click", async () => {
+  const t = $("line"); t.select();
+  try { await navigator.clipboard.writeText(t.value); $("copy").textContent = "Copied"; } catch (e) { document.execCommand("copy"); $("copy").textContent = "Copied"; }
+  setTimeout(() => $("copy").textContent = "Copy line", 2000);
+});
+</script>
+</body>
+</html>

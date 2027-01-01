@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Planned walks | Walking Diary</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  .planned-item { border-top: 1px solid var(--line); padding: 1.5rem 0 1rem; }
+  .planned-item:first-of-type { border-top: 0; }
+  .planned-item h2 { margin: 0 0 .15rem; font-size: 1.5rem; }
+  .planned-item .sub { font-family: var(--sans); color: var(--muted); margin: 0; }
+  .planned-item .stats { margin: 1rem 0; }
+  .planned-item p { text-align: justify; }
+  .planned-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+  .planned-actions button.download { border: 0; cursor: pointer; }
+  .route-map { height: 22rem; margin: .5rem 0 1rem; border: 1px solid var(--line); border-radius: 3px; }
+  .route-map[hidden] { display: none; }
+  .route-note { font-family: var(--sans); font-size: .85rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<nav class="site-nav"><div class="wrap">
+  <a class="brand" href="index.html">Walking Diary</a>
+  <a href="index.html">Home</a>
+  <a href="map.html">Map</a>
+  <a href="photos.html">Photos</a>
+  <a href="planned.html" aria-current="page">Planned</a>
+  <a href="about.html">About</a>
+</div></nav>
+
+<main class="wrap">
+  <header class="walk-head">
+    <h1>Planned walks</h1>
+    <p class="sub">Walks we have lined up. Once they are walked they move into the diary.</p>
+  </header>
+  <div id="list"></div>
+</main>
+
+<footer><div class="wrap">Walking Diary</div></footer>
+
+<script src="planned.js"></script>
+<script>
+(function () {
+  var list = document.getElementById("list");
+  var GPX_DIR = "planned-gpx/";
+
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function rich(s) { return esc(s).replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>"); }
+  function num(v) { var n = Number(v); return isNaN(n) ? null : n; }
+  function fmt(n) { return n.toLocaleString("en-GB"); }
+
+  if (typeof PLANNED === "undefined" || !PLANNED.length) {
+    list.innerHTML = '<p class="empty">No walks are planned at the moment. Check back soon.</p>';
+    return;
+  }
+
+  PLANNED.forEach(function (w, i) {
+    var stats = [];
+    var d = num(w.distance), a = num(w.ascent), de = num(w.descent);
+    if (d !== null && w.distance !== "") stats.push(["Distance", (Math.round(d * 10) / 10) + " mi"]);
+    if (a !== null && w.ascent !== "" && w.ascent != null) stats.push(["Ascent", fmt(a) + " ft"]);
+    if (de !== null && w.descent !== "" && w.descent != null) stats.push(["Descent", fmt(de) + " ft"]);
+    var paras = String(w.description || "").split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+
+    var art = document.createElement("article");
+    art.className = "planned-item";
+    art.innerHTML =
+      "<h2>" + esc(w.title || "Untitled walk") + "</h2>" +
+      (w.place ? '<p class="sub">' + esc(w.place) + "</p>" : "") +
+      (stats.length ? '<dl class="stats">' + stats.map(function (s) { return "<div><dt>" + s[0] + "</dt><dd>" + s[1] + "</dd></div>"; }).join("") + "</dl>" : "") +
+      paras.map(function (p) { return "<p>" + rich(p) + "</p>"; }).join("") +
+      (w.gpx ? '<div class="planned-actions">' +
+        '<button type="button" class="download" data-route="' + i + '">Show route</button>' +
+        '<a class="download" href="' + GPX_DIR + encodeURIComponent(w.gpx) + '" download>Download GPX</a></div>' +
+        '<div class="route-map" id="map' + i + '" hidden></div>' +
+        '<p class="route-note" id="note' + i + '" hidden></p>' : "");
+    list.appendChild(art);
+  });
+
+  /* ---- route maps: Leaflet is only fetched when someone asks to see a route ---- */
+  var leafletReady = null;
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve();
+    if (leafletReady) return leafletReady;
+    leafletReady = new Promise(function (ok, fail) {
+      var s = document.createElement("script");
+      s.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      s.onload = ok; s.onerror = function () { fail(new Error("The map library could not be loaded.")); };
+      document.head.appendChild(s);
+    });
+    return leafletReady;
+  }
+
+  function parseGpx(text) {
+    var doc = new DOMParser().parseFromString(text, "application/xml");
+    if (doc.getElementsByTagName("parsererror").length) throw new Error("That GPX file could not be read.");
+    var pts = doc.getElementsByTagName("trkpt");
+    if (!pts.length) pts = doc.getElementsByTagName("rtept");
+    var out = [];
+    for (var i = 0; i < pts.length; i++) {
+      var la = parseFloat(pts[i].getAttribute("lat")), lo = parseFloat(pts[i].getAttribute("lon"));
+      if (!isNaN(la) && !isNaN(lo)) out.push([la, lo]);
+    }
+    if (out.length < 2) throw new Error("No route was found in that GPX file.");
+    return out;
+  }
+
+  list.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-route]");
+    if (!b) return;
+    var i = b.getAttribute("data-route"), box = document.getElementById("map" + i), note = document.getElementById("note" + i);
+    if (!box.hidden) { box.hidden = true; note.hidden = true; b.textContent = "Show route"; return; }
+    box.hidden = false; b.textContent = "Hide route";
+    if (box.getAttribute("data-done")) { if (box._map) box._map.invalidateSize(); return; }
+    note.hidden = false; note.textContent = "Loading route...";
+    Promise.all([loadLeaflet(), fetch(GPX_DIR + encodeURIComponent(PLANNED[i].gpx), { cache: "no-cache" }).then(function (r) {
+      if (!r.ok) throw new Error("The GPX file was not found (" + r.status + ").");
+      return r.text();
+    })]).then(function (res) {
+      var pts = parseGpx(res[1]);
+      var map = L.map(box, { scrollWheelZoom: false });
+      L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", {
+        maxZoom: 18, attribution: '&copy; OpenStreetMap contributors | Map style: <a href="https://www.cyclosm.org">CyclOSM</a>'
+      }).addTo(map);
+      var line = L.polyline(pts, { color: "#6b4a7a", weight: 4, opacity: .9 }).addTo(map);
+      L.circleMarker(pts[0], { radius: 7, color: "#fff", weight: 2, fillColor: "#2e7d32", fillOpacity: 1 }).addTo(map).bindTooltip("Start");
+      L.circleMarker(pts[pts.length - 1], { radius: 7, color: "#fff", weight: 2, fillColor: "#c62828", fillOpacity: 1 }).addTo(map).bindTooltip("Finish");
+      map.fitBounds(line.getBounds(), { padding: [20, 20] });
+      box._map = map; box.setAttribute("data-done", "1");
+      note.textContent = "Green is the start, red is the finish. Pinch or use + and - to zoom.";
+    }).catch(function (err) {
+      box.hidden = true; b.textContent = "Show route";
+      note.hidden = false; note.textContent = err.message + " You can still download the GPX.";
+    });
+  });
+})();
+</script>
+<script data-goatcounter="https://walkdiary.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
