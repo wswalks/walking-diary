@@ -88,7 +88,7 @@
     </fieldset>
 
     <fieldset><legend>Notes</legend>
-      <label for="notes">Leave a blank line between paragraphs. Put **two stars** either side of words to make them bold.</label>
+      <label for="notes">Leave a blank line between paragraphs. Put **two stars** either side of words to make them bold, or a `backtick` either side to show them in code style.</label>
       <textarea id="notes"></textarea>
     </fieldset>
 
@@ -260,7 +260,7 @@ ${actions.join("\n")}
   if (d.main) p.push(`  <figure class="hero-photo">
     <img src="../${IMAGE_FOLDER}/${esc(d.main)}" alt="${esc(d.caption || d.title)}" loading="lazy">${d.caption ? `\n    <figcaption>${esc(d.caption)}</figcaption>` : ""}
   </figure>`);
-  if (d.notes.length) p.push(`  <article>\n    <h2>Notes</h2>\n${d.notes.map(t => `    <p>${esc(t).replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>")}</p>`).join("\n")}\n  </article>`);
+  if (d.notes.length) p.push(`  <article>\n    <h2>Notes</h2>\n${d.notes.map(t => `    <p>${esc(t).replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`\n]+?)`/g, "<code>$1</code>")}</p>`).join("\n")}\n  </article>`);
   if (d.gallery.length) p.push(`  <section class="gallery" aria-label="More photos">\n${d.gallery.map(line => {
       const [f, alt] = line.split("|").map(s => s.trim());
       return `    <img src="../${IMAGE_FOLDER}/${esc(f)}" alt="${esc(alt || d.title)}" loading="lazy">`;

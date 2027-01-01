@@ -138,3 +138,6 @@ article p{
   .site-nav .brand { font-size: 1rem; }
   .site-nav a { font-size: .9rem; }
 }
+
+/* code style in walk notes */
+article code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:.1em .4em;white-space:nowrap}

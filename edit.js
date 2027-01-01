@@ -22,11 +22,12 @@
   }
   function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   /* **bold** in the editor  <->  <strong>bold</strong> on the page */
-  function mark(s) { return esc(s).replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>"); }
+  function mark(s) { return esc(s).replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`\n]+?)`/g, "<code>$1</code>"); }
   function unmark(p) {
     var out = "";
     [].forEach.call(p.childNodes, function (n) {
       if (n.nodeType === 1 && /^(STRONG|B)$/.test(n.nodeName)) out += "**" + n.textContent + "**";
+      else if (n.nodeType === 1 && n.nodeName === "CODE") out += "`" + n.textContent + "`";
       else out += n.textContent;
     });
     return out.trim();
@@ -42,6 +43,7 @@
     ".wd-edit-btn{margin-left:.75rem;vertical-align:middle}" +
     ".wd-area{width:100%;min-height:12rem;padding:.7rem;font:1rem/1.6 var(--sans,system-ui,sans-serif);color:var(--ink,#222);background:var(--bg,#fff);border:1px solid var(--line,#ccc);border-radius:3px;resize:vertical;box-sizing:border-box}" +
     ".wd-bold{font:700 1rem Georgia,serif;min-width:2.6rem;padding:.35rem .7rem}" +
+    ".wd-code{font:600 .85rem ui-monospace,Menlo,monospace;padding:.35rem .7rem}" +
     ".wd-row{display:flex;gap:.6rem;flex-wrap:wrap;margin:.6rem 0;align-items:center}" +
     ".wd-msg{font:.9rem var(--sans,system-ui,sans-serif);color:var(--muted,#555)}" +
     ".wd-msg.err{color:#b3261e}" +
@@ -115,8 +117,20 @@
     var bar = el("div", { "class": "wd-row" });
     var boldBtn = el("button", { "class": "wd-btn secondary wd-bold", type: "button", "aria-label": "Make the selected words bold", title: "Bold (select words first)" }, "B");
     bar.appendChild(boldBtn);
-    bar.appendChild(el("span", { "class": "wd-msg" }, "Select some words, then tap B."));
+    bar.appendChild(el("span", { "class": "wd-msg" }, "Select some words, then tap B or Code."));
+    var codeBtn = el("button", { "class": "wd-btn secondary wd-code", type: "button", "aria-label": "Show the selected words as code", title: "Code style (select words first)" }, "Code");
+    bar.insertBefore(codeBtn, bar.children[1]);
     boldBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    codeBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    function wrap(m) {
+      var L = m.length, s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
+      if (s === e) { ta.value = v.slice(0, s) + m + m + v.slice(e); ta.focus(); ta.setSelectionRange(s + L, s + L); return; }
+      var sel = v.slice(s, e);
+      if (v.slice(s - L, s) === m && v.slice(e, e + L) === m) { ta.value = v.slice(0, s - L) + sel + v.slice(e + L); ta.focus(); ta.setSelectionRange(s - L, e - L); return; }
+      ta.value = v.slice(0, s) + m + sel + m + v.slice(e);
+      ta.focus(); ta.setSelectionRange(s + L, e + L);
+    }
+    codeBtn.onclick = function () { wrap("`"); };
     function makeBold() {
       var s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
       if (s === e) {                                   /* nothing selected: drop in an empty pair */
