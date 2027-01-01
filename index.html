@@ -1,346 +1,329 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="/favicon.png" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<title>The Walks</title>
-<meta name="description" content="A diary of every walk I take.">
-<link rel="stylesheet" href="style.css">
-<style>
-  .years{margin:2rem 0 1rem}
-  .years h2{font-size:1.3rem;margin:0 0 .5rem}
-  .years .scroll{overflow-x:auto}
-  .years table{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:.95rem;background:var(--surface);border:1px solid var(--line)}
-  .years th,.years td{padding:.55rem .8rem;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
-  .years th:first-child,.years td:first-child{text-align:left}
-  .years th{font-size:.8rem;font-weight:600;color:var(--muted)}
-  .years tr:last-child td{border-bottom:0}
-  .years button.yr{font:600 .95rem var(--sans);color:var(--heather);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:.25em}
-  .years tr.on td{background:var(--bg)}
-  .years tr.on button.yr{color:var(--ink)}
-  .tagbar{margin:1.5rem 0 .5rem}
-  .tagbar h2{font-size:1.1rem;margin:0 0 .5rem}
-  .chips{display:flex;flex-wrap:wrap;gap:.5rem}
-  .chip{font:500 .85rem var(--sans);padding:.3rem .75rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer}
-  .chip span{color:var(--muted);margin-left:.35rem}
-  .chip[aria-pressed="true"]{background:var(--heather);border-color:var(--heather);color:var(--surface)}
-  .chip[aria-pressed="true"] span{color:inherit}
-  .distbar{margin:1.5rem 0 .5rem}
-  .distbar h2{font-size:1.1rem;margin:0 0 .5rem}
-  .range{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.75rem;font-family:var(--sans);font-size:.9rem;color:var(--muted)}
-  .range input{width:5.5rem;padding:.4rem .6rem;font:1rem var(--sans);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:3px}
-  .filter-note{font-family:var(--sans);font-size:.9rem;color:var(--muted);margin:.5rem 0 0}
-  .filter-note button{font:inherit;color:var(--heather);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
-  /* ---- home layout: main column plus filters on the right ---- */
-  body.home .wrap{max-width:76rem}
-  .home-grid{display:flex;flex-direction:column}
-  .home-side{order:-1}
-  .home-main{min-width:0}
-  .home-main .latest{margin:1.5rem 0 0}
-  .home-main .search{margin:.5rem 0 0}
-  .home-main label.empty{display:block;margin-top:1.5rem}
-  .home-main .years{margin:1.5rem 0 1rem}
-  #count{margin:1.25rem 0 .5rem}
-  .home-side{margin:1rem 0;background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:.25rem 1rem .75rem}
-  .home-side summary{font:600 1rem var(--sans);padding:.6rem 0;cursor:pointer}
-  .home-side .distbar,.home-side .tagbar{margin:1rem 0 .5rem}
-  .home-side .tagbar{border-top:1px solid var(--line);padding-top:1rem}
-  .home-side .contactbar{margin:1rem 0 0;border-top:1px solid var(--line);padding-top:1rem}
-  .contact-btn{font:500 .85rem var(--sans);color:var(--muted);background:none;border:1px solid var(--line);border-radius:999px;padding:.3rem .9rem;cursor:pointer}
-  .contact-btn:hover{color:var(--ink);border-color:var(--muted)}
-  dialog.contact{border:1px solid var(--line);border-radius:6px;padding:1.25rem;background:var(--surface);color:var(--ink);width:min(30rem,calc(100vw - 2rem));font-family:var(--sans)}
-  dialog.contact::backdrop{background:rgba(0,0,0,.45)}
-  dialog.contact h2{margin:0 0 .25rem;font-size:1.2rem}
-  dialog.contact p.lead{margin:0 0 .5rem;font-size:.9rem;color:var(--muted)}
-  dialog.contact label{display:block;font-size:.85rem;color:var(--muted);margin:.7rem 0 .2rem}
-  dialog.contact input,dialog.contact textarea{width:100%;box-sizing:border-box;font:1rem var(--sans);padding:.5rem .6rem;border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--ink)}
-  dialog.contact textarea{min-height:7rem;resize:vertical}
-  dialog.contact .actions{display:flex;gap:.6rem;margin-top:1rem}
-  dialog.contact .actions button{font:600 .95rem var(--sans);border-radius:3px;padding:.55rem 1rem;cursor:pointer;border:1px solid var(--heather)}
-  dialog.contact .actions .send{color:var(--surface);background:var(--heather)}
-  dialog.contact .actions .cancel{color:var(--heather);background:none}
-  dialog.contact .actions button:disabled{opacity:.6;cursor:default}
-  dialog.contact .cf-msg{margin:.8rem 0 0;font-size:.9rem;min-height:1.2em}
-  dialog.contact .cf-hp{position:absolute;left:-9999px;height:0;overflow:hidden}
-  .home-side .chips{gap:.4rem}
-  .home-side .chip{font-size:.8rem;padding:.25rem .6rem}
-  .home-side .range input{width:4.5rem}
-  @media (min-width:56rem){
-    .home-grid{display:grid;grid-template-columns:minmax(0,1fr) 17rem;gap:2rem;align-items:start}
-    .home-side{grid-column:2;grid-row:1;margin:1.5rem 0 0;position:sticky;top:1rem;max-height:calc(100vh - 2rem);overflow-y:auto}
-    .home-main{grid-column:1;grid-row:1}
-    .home-side summary{display:none}
-  }
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Photo Carousel</title>
+  <style>
+    body { margin: 0; }
+    .site-nav { border-bottom: 1px solid #cfd8d4; background: #f8faf9; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .site-nav .wrap { max-width: 1100px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: baseline; }
+    .site-nav a { font-size: .95rem; color: #5b6b68; text-decoration: none; }
+    .site-nav a.brand { font-size: 1.15rem; font-weight: 700; color: #1f2b2b; margin-right: auto; }
+    .site-nav a:hover, .site-nav a[aria-current="page"] { color: #6b4a7a; text-decoration: underline; text-underline-offset: .3em; }
+    @media (max-width: 480px) { .site-nav .wrap { gap: .85rem; padding: 14px 16px; } .site-nav a.brand { font-size: 1rem; } .site-nav a { font-size: .9rem; } }
+    .page-title { max-width: 900px; margin: 36px auto 0; padding: 0 14px; font-family: system-ui, sans-serif; font-size: 1.35rem; font-weight: 600; text-align: center; }
+    .carousel { position: relative; max-width: 900px; margin: 20px auto 8px; overflow: hidden; border-radius: 8px; background: #111; }
+    .carousel img { width: 100%; height: 480px; object-fit: cover; display: none; }
+    .carousel img.active { display: block; }
+    /* tall (portrait or near-square) photos are shown whole instead of being cropped */
+    .carousel img.fit-whole { object-fit: contain; }
+    .carousel img { cursor: zoom-in; }
+    .caption { padding: 10px 14px 4px; font-family: system-ui, sans-serif; font-size: 0.95rem; text-align: center; }
+    .btn {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 52px; height: 52px; border-radius: 50%; padding: 0 0 4px;
+      background: rgba(0,0,0,0.62); color: #fff; border: 2px solid rgba(255,255,255,0.85);
+      font-size: 34px; line-height: 1; cursor: pointer; z-index: 2;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn:hover, .btn:focus-visible { background: rgba(0,0,0,0.85); }
+    .prev { left: 12px; }
+    .next { right: 12px; }
+    .walklink { text-align: center; margin: 0 14px; font-family: system-ui, sans-serif; font-size: 0.9rem; min-height: 1.3em; }
+    .walklink a { color: #6b4a7a; }
+    .controls { max-width: 900px; margin: 14px auto 60px; padding: 0 14px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; font-family: system-ui, sans-serif; font-size: 0.95rem; }
+    .controls button, .controls select { font: inherit; padding: 9px 14px; border: 1px solid #aeb8c4; border-radius: 8px; background: #f7f9fb; color: #1f2b2b; min-height: 44px; }
+    .controls select { max-width: 100%; min-width: 0; flex: 1 1 240px; }
+    .controls .count { color: #5b6b68; white-space: nowrap; }
+    .lightbox { position: fixed; inset: 0; background: #000; z-index: 50; display: none; align-items: center; justify-content: center; touch-action: pan-y; }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 100%; max-height: calc(100% - 70px); object-fit: contain; }
+    .lightbox .lb-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 70px; color: #fff; text-align: center; font-family: system-ui, sans-serif; font-size: 0.95rem; background: linear-gradient(transparent, rgba(0,0,0,0.7)); }
+    .lightbox .lb-close { position: absolute; top: 12px; right: 12px; width: 48px; height: 48px; border-radius: 50%; background: rgba(0,0,0,0.62); color: #fff; border: 2px solid rgba(255,255,255,0.85); font-size: 28px; line-height: 1; cursor: pointer; padding: 0 0 3px; }
+    .lightbox .btn { position: absolute; }
+  </style>
 </head>
-<body class="home">
-<nav class="site-nav"><div class="wrap">
-  <a class="brand" href="index.html">Walking Diary</a>
-  <a href="index.html" aria-current="page">Home</a>
-  <a href="map.html">Map</a>
-  <a href="photos.html">Photos</a>
-  <a href="about.html">About</a>
-</div></nav>
-
-<main class="wrap">
-  <header class="intro">
-    <h1>Walking Diary</h1>
-    <p>Notes, photos and routes from every walk, in the order walked.</p>
-    <div class="totals" id="totals"></div>
-  </header>
-
-  <div class="home-grid">
-  <div class="home-main">
-  <section class="latest" id="latest" hidden></section>
-
-  <label for="q" class="empty">Search walks</label>
-  <input id="q" class="search" type="search" placeholder="Search by title, place, rating or tag">
-
-  <section class="years" id="years" hidden>
-    <h2>Year by year</h2>
-    <div class="scroll"><table>
-      <thead><tr><th scope="col">Year</th><th scope="col">Walks</th><th scope="col">Distance</th><th scope="col">Average</th><th scope="col">Ascent</th><th scope="col">Time</th></tr></thead>
-      <tbody id="yearRows"></tbody>
-    </table></div>
-    <p class="filter-note" id="filterNote" hidden></p>
-  </section>
-
-  <p class="filter-note" id="count" aria-live="polite"></p>
-  <ul class="walk-list" id="list"></ul>
-  <p class="empty" id="none" hidden>No walks match that search.</p>
+<body>
+  <nav class="site-nav"><div class="wrap">
+    <a class="brand" href="https://walkdiary.co.uk/">Walking Diary</a>
+    <a href="https://walkdiary.co.uk/">Home</a>
+    <a href="https://map.walkdiary.co.uk/">Map</a>
+    <a href="https://photos.walkdiary.co.uk/" aria-current="page">Photos</a>
+    <a href="https://walkdiary.co.uk/about.html">About</a>
+  </div></nav>
+  <h1 class="page-title">A selection of photos from each walk.</h1>
+  <div class="carousel" aria-label="Photo carousel">
+    <div class="slides"></div>
+    <button class="btn prev" type="button" aria-label="Previous">‹</button>
+    <button class="btn next" type="button" aria-label="Next">›</button>
+  </div>
+  <p class="caption" id="caption">Loading photos…</p>
+  <p class="walklink" id="walklink"></p>
+  <div class="controls">
+    <button type="button" id="playBtn" aria-label="Pause the slideshow">❚❚ Pause</button>
+    <span class="count" id="count" aria-live="polite"></span>
+    <select id="jump" aria-label="Jump to a walk"></select>
   </div>
 
-  <details class="home-side" id="side"><summary>Filters: distance and tags</summary>
-  <section class="distbar" id="distbar">
-    <h2>Distance</h2>
-    <div class="range">
-      <label for="dMin">From</label>
-      <input id="dMin" type="number" min="0" step="0.1" inputmode="decimal">
-      <label for="dMax">up to</label>
-      <input id="dMax" type="number" min="0" step="0.1" inputmode="decimal">
-      <span id="dUnit"></span>
-    </div>
-  </section>
-
-  <section class="contactbar" id="contactbar">
-    <button type="button" class="contact-btn" id="contactOpen">Contact</button>
-  </section>
-
-  <section class="tagbar" id="tagbar" hidden>
-    <h2>Tags</h2>
-    <div class="chips" id="chips"></div>
-    <p class="filter-note" id="tagNote" hidden></p>
-  </section>
-
-  </details>
+  <div class="lightbox" id="lightbox" role="dialog" aria-label="Full screen photo">
+    <img id="lbImg" alt="">
+    <button class="btn prev" type="button" id="lbPrev" aria-label="Previous">‹</button>
+    <button class="btn next" type="button" id="lbNext" aria-label="Next">›</button>
+    <button class="lb-close" type="button" id="lbClose" aria-label="Close">×</button>
+    <div class="lb-cap" id="lbCap"></div>
   </div>
-</main>
 
-<footer><div class="wrap">Walking Diary</div></footer>
+  <script>
+    const slidesEl = document.querySelector('.slides');
+    const captionEl = document.getElementById('caption');
+    const prevBtn = document.querySelector('.prev');
+    const nextBtn = document.querySelector('.next');
+    const carouselEl = document.querySelector('.carousel');
+    const walkLinkEl = document.getElementById('walklink');
+    const countEl = document.getElementById('count');
+    const jumpEl = document.getElementById('jump');
+    const playBtn = document.getElementById('playBtn');
+    const lightboxEl = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lbImg');
+    const lbCap = document.getElementById('lbCap');
 
-<dialog class="contact" id="contactDlg" aria-labelledby="cf-title">
-  <form id="cf-form" action="https://formspree.io/f/mbgyqbbb" method="POST">
-    <h2 id="cf-title">Contact</h2>
-    <p class="lead">Feedback and comments are welcome.</p>
-    <label for="cf-name">Your name (optional)</label>
-    <input id="cf-name" name="name" type="text" autocomplete="name">
-    <label for="cf-email">Your email (so I can reply)</label>
-    <input id="cf-email" name="email" type="email" autocomplete="email" required>
-    <label for="cf-message">Message</label>
-    <textarea id="cf-message" name="message" required></textarea>
-    <div class="cf-hp" aria-hidden="true"><label>Leave this empty <input name="_gotcha" type="text" tabindex="-1" autocomplete="off"></label></div>
-    <input type="hidden" name="_subject" value="Walking Diary contact">
-    <div class="actions">
-      <button type="submit" class="send">Send</button>
-      <button type="button" class="cancel" id="cf-close">Close</button>
-    </div>
-    <p class="cf-msg" id="cf-msg" role="status"></p>
-  </form>
-</dialog>
+    const AUTOPLAY_MS = 4500; // change to taste (e.g. 5000 = 5 seconds)
 
-<script src="walks.js"></script>
-<script>
-  /* Contact form: opens as a pop-up and sends to Formspree, so the visitor stays on the page. */
-  (function () {
-    const dlg = document.getElementById("contactDlg");
-    const form = document.getElementById("cf-form");
-    const msg = document.getElementById("cf-msg");
-    const send = form.querySelector(".send");
-    const open = () => {
-      msg.textContent = "";
-      send.disabled = false;
-      if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
-    };
-    const close = () => { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); };
-    document.getElementById("contactOpen").addEventListener("click", open);
-    document.getElementById("cf-close").addEventListener("click", close);
-    dlg.addEventListener("click", e => { if (e.target === dlg) close(); });   // click outside the box
-    form.addEventListener("submit", async function (e) {
-      e.preventDefault();
-      send.disabled = true;
-      msg.textContent = "Sending...";
-      try {
-        const r = await fetch(form.action, {
-          method: "POST",
-          body: new FormData(form),
-          headers: { Accept: "application/json" }
-        });
-        if (r.ok) {
-          form.reset();
-          msg.textContent = "Thank you, your message has been sent.";
-        } else {
-          msg.textContent = "Sorry, that did not send. Please try again later.";
-          send.disabled = false;
-        }
-      } catch (err) {
-        msg.textContent = "Sorry, that did not send. Please check your connection and try again.";
-        send.disabled = false;
+    let slides = [];
+    let captions = [];
+    let current = 0;
+    let timerId = null;
+    let hoverPaused = false;   // mouse is over the photo (computers only)
+    let userPaused = false;    // Pause button pressed
+    let lightboxOpen = false;
+
+    /* "Walk 18 - Castlehill Glen"  ->  "Hurlford to Moscow - 13 May 2021 - Walk 18 - Castlehill Glen"
+       The walk name and date come from the diary's walks.js, loaded below. If it can't be
+       loaded, or a photo isn't named "Walk N ...", the plain file-name caption is used. */
+    const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    let walkInfo = null;
+    function buildWalkInfo() {
+      if (typeof WALKS === 'undefined') return;
+      walkInfo = {};
+      WALKS.forEach((w) => {
+        const m = /walk-(\d+)(?:-(\d+))?\.html/.exec(w.file || '');
+        if (!m) return;
+        const id = String(parseInt(m[1], 10)) + (m[2] ? '.' + m[2] : '');
+        const name = String(w.title || '').replace(/^\s*walk\s+[\d.]+\s*-\s*/i, '').trim();
+        const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(w.date || '');
+        const date = d ? parseInt(d[3], 10) + ' ' + MONTHS[parseInt(d[2], 10) - 1] + ' ' + d[1] : '';
+        walkInfo[id] = [name, date].filter(Boolean).join(' - ');
+      });
+    }
+    function fullCaption(i) {
+      const c = captions[i] || '';
+      const m = /^\s*walk\s+(\d+)(?:\.(\d+))?/i.exec(c);
+      if (!m || !walkInfo) return c;
+      const info = walkInfo[String(parseInt(m[1], 10)) + (m[2] ? '.' + m[2] : '')];
+      return info ? info + ' - ' + c : c;
+    }
+
+    function show(index) {
+      if (!slides.length) return;
+      current = (index + slides.length) % slides.length;
+      slides.forEach((img, i) => img.classList.toggle('active', i === current));
+      captionEl.textContent = fullCaption(current);
+      countEl.textContent = `Photo ${current + 1} of ${slides.length}`;
+      jumpEl.value = String(current);
+      updateWalkLink();
+      if (lightboxOpen) syncLightbox();
+    }
+
+    /* "Walk 12 - Title", "Walk 26a - Title", "Walk 73.5 - Title"  ->  walk page on the main site */
+    function walkUrl(text) {
+      const m = /^\s*walk\s+(\d+)(?:\.(\d+))?/i.exec(text || '');
+      if (!m) return null;
+      const id = m[1].padStart(3, '0') + (m[2] ? '-' + m[2] : '');
+      return `https://walkdiary.co.uk/walks/walk-${id}`;
+    }
+
+    function updateWalkLink() {
+      walkLinkEl.textContent = '';
+      const url = walkUrl(captions[current]);
+      if (!url) return;
+      const a = document.createElement('a');
+      a.href = url;
+      a.textContent = 'View this walk in the diary →';
+      walkLinkEl.appendChild(a);
+    }
+
+    function syncLightbox() {
+      lbImg.src = slides[current].src;
+      lbImg.alt = fullCaption(current);
+      lbCap.textContent = fullCaption(current);
+    }
+
+    function openLightbox() {
+      if (!slides.length) return;
+      lightboxOpen = true;
+      syncLightbox();
+      lightboxEl.classList.add('open');
+    }
+
+    function closeLightbox() {
+      lightboxOpen = false;
+      lightboxEl.classList.remove('open');
+    }
+
+    function stopAutoplay() {
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
       }
+    }
+
+    function startAutoplay() {
+      stopAutoplay();
+      if (slides.length <= 1 || hoverPaused || userPaused || document.hidden) return;
+      timerId = setInterval(() => show(current + 1), AUTOPLAY_MS);
+    }
+
+    function goTo(index) {
+      show(index);
+      startAutoplay(); // reset countdown after manual navigation
+    }
+
+        async function initCarousel() {
+      try {
+        const manifestPromise = fetch('photos/manifest.json', { cache: 'no-cache' });
+        const captionsPromise = fetch('photos/captions.json', { cache: 'no-cache' }).catch(() => null);
+
+        const [res, capRes] = await Promise.all([manifestPromise, captionsPromise]);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = await res.json();
+        const images = data.images || [];
+
+        let customCaptions = {};
+        if (capRes && capRes.ok) {
+          customCaptions = await capRes.json();
+        }
+
+        if (!images.length) {
+          captionEl.textContent = 'No photos found in manifest.';
+          return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        images.forEach((item, i) => {
+          const fallbackText = item.alt || item.file || `Photo ${i + 1}`;
+          const description = customCaptions[item.file] || fallbackText;
+
+          const img = document.createElement('img');
+          const setFit = () => {
+            if (img.naturalWidth && img.naturalWidth / img.naturalHeight < 1.2) img.classList.add('fit-whole');
+          };
+          img.addEventListener('load', setFit);
+          img.src = item.src;
+          if (img.complete) setFit();
+          img.alt = description;
+          img.loading = i === 0 ? 'eager' : 'lazy';
+          fragment.appendChild(img);
+          captions.push(description);
+        });
+
+        slidesEl.appendChild(fragment);
+        slides = [...slidesEl.querySelectorAll('img')];
+        captions.forEach((c, i) => {
+          const o = document.createElement('option');
+          o.value = String(i);
+          o.textContent = c;
+          jumpEl.appendChild(o);
+        });
+        show(0);
+        startAutoplay();
+      } catch (err) {
+        captionEl.textContent = `Could not load photos: ${err.message}`;
+        console.error(err);
+      }
+    }
+
+    prevBtn.addEventListener('click', () => goTo(current - 1));
+    nextBtn.addEventListener('click', () => goTo(current + 1));
+
+    /* hover-pause is for mouse users only; on a touchscreen a tap must not leave it stuck */
+    carouselEl.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      hoverPaused = true;
+      stopAutoplay();
     });
-  })();
-</script>
-<script>
-  const UNIT = "mi";   // change to "km" if you record kilometres
-  const HEIGHT = "ft";
-  const walks = [...WALKS].sort((a,b) => b.date.localeCompare(a.date));
-  const fmt = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
-  const num = n => n.toLocaleString("en-GB");
-  const esc = t => String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
-  const tagsOf = w => [...new Set((w.tags || []).map(t => String(t).toLowerCase().trim()).filter(Boolean))];
+    carouselEl.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      hoverPaused = false;
+      startAutoplay();
+    });
 
-  // "4h 8m" or "45m" -> minutes
-  function mins(t){
-    if (!t) return 0;
-    const h = /(\d+)\s*h/i.exec(t), m = /(\d+)\s*m/i.exec(t);
-    return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0);
-  }
-  const hm = total => `${Math.floor(total/60)}h ${total % 60}m`;
+    playBtn.addEventListener('click', () => {
+      userPaused = !userPaused;
+      playBtn.textContent = userPaused ? '▶ Play' : '❚❚ Pause';
+      playBtn.setAttribute('aria-label', userPaused ? 'Play the slideshow' : 'Pause the slideshow');
+      if (userPaused) stopAutoplay(); else startAutoplay();
+    });
 
-  // Walks numbered with a decimal (e.g. "Walk 186.5") are solo walks;
-  // the headline count is the whole-numbered walks, with the overall total in brackets.
-  const soloWalks = walks.filter(w => /^\s*walk\s+\d+\.\d+/i.test(w.title)).length;
-  const withBuddy = walks.length - soloWalks;
+    jumpEl.addEventListener('change', () => goTo(parseInt(jumpEl.value, 10)));
 
-  // overall totals
-  const total = walks.reduce((s,w) => s + (w.distance||0), 0);
-  const totalAscent = walks.reduce((s,w) => s + (w.ascent||0), 0);
-  document.getElementById("totals").innerHTML =
-    `<div><b>${withBuddy}</b><span>walks (${walks.length})</span></div>` +
-    `<div><b>${total.toFixed(1)} ${UNIT}</b><span>walked in total</span></div>` +
-    `<div><b>${num(totalAscent)} ${HEIGHT}${HEIGHT === "ft" ? ` (${(totalAscent / 5280).toFixed(2)} mi)` : ""}</b><span>total ascent</span></div>`;
+    /* swipe left/right to move; a plain tap opens the full screen view (or closes it) */
+    function addSwipe(el, onTap) {
+      let sx = 0, sy = 0, tracking = false;
+      el.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button') || e.touches.length !== 1) { tracking = false; return; }
+        tracking = true;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+      }, { passive: true });
+      el.addEventListener('touchend', (e) => {
+        if (!tracking) return;
+        tracking = false;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - sx, dy = t.clientY - sy;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          e.preventDefault();
+          goTo(current + (dx < 0 ? 1 : -1));
+        } else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+          e.preventDefault();      // stops the extra click that follows a tap
+          onTap();
+        }
+      }, { passive: false });
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        onTap();
+      });
+    }
+    addSwipe(carouselEl, openLightbox);
+    addSwipe(lightboxEl, closeLightbox);
 
-  // yearly totals
-  const byYear = {};
-  walks.forEach(w => {
-    const y = w.date.slice(0,4);
-    const t = byYear[y] || (byYear[y] = {walks:0, dist:0, ascent:0, mins:0});
-    t.walks++; t.dist += w.distance||0; t.ascent += w.ascent||0; t.mins += mins(w.time);
-  });
-  const years = Object.keys(byYear).sort((a,b) => b - a);
-  let yearFilter = "";
+    document.getElementById('lbPrev').addEventListener('click', () => goTo(current - 1));
+    document.getElementById('lbNext').addEventListener('click', () => goTo(current + 1));
+    document.getElementById('lbClose').addEventListener('click', closeLightbox);
 
-  function renderYears(){
-    if (!years.length) return;
-    document.getElementById("years").hidden = false;
-    document.getElementById("yearRows").innerHTML = years.map(y => {
-      const t = byYear[y];
-      return `<tr class="${y === yearFilter ? "on" : ""}">
-        <td><button class="yr" data-year="${y}" aria-pressed="${y === yearFilter}">${y}</button></td>
-        <td>${t.walks}</td><td>${t.dist.toFixed(1)} ${UNIT}</td>
-        <td>${(t.dist / t.walks).toFixed(1)} ${UNIT}</td>
-        <td>${num(t.ascent)} ${HEIGHT}</td><td>${hm(t.mins)}</td></tr>`;
-    }).join("");
-    const note = document.getElementById("filterNote");
-    note.hidden = !yearFilter;
-    note.innerHTML = yearFilter ? `Showing ${yearFilter} walks only. <button id="clearYear">Show all years</button>` : "";
-  }
-  document.getElementById("years").addEventListener("click", e => {
-    const b = e.target.closest("button");
-    if (!b) return;
-    yearFilter = b.id === "clearYear" || b.dataset.year === yearFilter ? "" : b.dataset.year;
-    renderYears(); render(document.getElementById("q").value);
-  });
+    document.addEventListener('keydown', (e) => {
+      if (e.target.closest && e.target.closest('select')) return;
+      if (e.key === 'ArrowLeft') goTo(current - 1);
+      else if (e.key === 'ArrowRight') goTo(current + 1);
+      else if (e.key === 'Escape' && lightboxOpen) closeLightbox();
+    });
 
-  // tags
-  const tagCount = {};
-  walks.forEach(w => tagsOf(w).forEach(t => tagCount[t] = (tagCount[t] || 0) + 1));
-  const allTags = Object.keys(tagCount).sort((a,b) => a.localeCompare(b, "en", {sensitivity:"base"}));
-  const activeTags = new Set();
+    (function () {
+      const sc = document.createElement('script');
+      sc.src = 'https://walkdiary.co.uk/walks.js';
+      sc.onload = () => { buildWalkInfo(); if (slides.length) show(current); };
+      document.head.appendChild(sc);
+    })();
 
-  function renderTags(){
-    if (!allTags.length) return;
-    document.getElementById("tagbar").hidden = false;
-    document.getElementById("chips").innerHTML = allTags.map(t =>
-      `<button class="chip" data-tag="${esc(t)}" aria-pressed="${activeTags.has(t)}">${esc(t)}<span>${tagCount[t]}</span></button>`).join("");
-    const note = document.getElementById("tagNote");
-    note.hidden = !activeTags.size;
-    note.innerHTML = activeTags.size ? `Showing walks tagged ${[...activeTags].map(esc).join(" and ")}. <button id="clearTags">Clear tags</button>` : "";
-  }
-  document.getElementById("tagbar").addEventListener("click", e => {
-    const b = e.target.closest("button");
-    if (!b) return;
-    if (b.id === "clearTags") activeTags.clear();
-    else if (activeTags.has(b.dataset.tag)) activeTags.delete(b.dataset.tag);
-    else activeTags.add(b.dataset.tag);
-    renderTags(); render(document.getElementById("q").value);
-  });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopAutoplay();
+      else startAutoplay();
+    });
 
-  // distance filter
-  let dMin = null, dMax = null;
-  document.getElementById("dUnit").textContent = UNIT;
-
-  const numOrNull = v => v === "" || isNaN(parseFloat(v)) ? null : parseFloat(v);
-  ["dMin","dMax"].forEach(id => document.getElementById(id).addEventListener("input", () => {
-    dMin = numOrNull(document.getElementById("dMin").value);
-    dMax = numOrNull(document.getElementById("dMax").value);
-    render(document.getElementById("q").value);
-  }));
-
-  // latest walk
-  if (walks.length) {
-    const w = walks[0], el = document.getElementById("latest");
-    el.hidden = false;
-    el.innerHTML = `<p>Latest walk, ${fmt(w.date)}</p>
-      <h2><a href="${w.file}">${w.title}</a></h2><p>${w.place} (${w.distance} ${UNIT}, ${w.time||""}${w.rating!=null ? ", rated " + w.rating + " " + w.ratingText : ""})</p>`;
-  }
-
-  // search: numbers match whole numbers only, text matches partial words
-  function matches(w, query){
-    const text = (w.title + " " + w.place + " " + (w.ratingText || "") + " " + tagsOf(w).join(" ")).toLowerCase();
-    const words = text.split(/[^a-z0-9]+/);
-    return query.toLowerCase().split(/\s+/).filter(Boolean).every(term =>
-      /^\d+$/.test(term) ? words.includes(term) : text.includes(term)
-    );
-  }
-
-  // list
-  const list = document.getElementById("list"), none = document.getElementById("none");
-  function render(filter = ""){
-    const rows = walks.filter(w =>
-      (!yearFilter || w.date.startsWith(yearFilter)) &&
-      [...activeTags].every(t => tagsOf(w).includes(t)) &&
-      (dMin === null || (w.distance || 0) >= dMin) &&
-      (dMax === null || (w.distance || 0) <= dMax) &&
-      matches(w, filter));
-    list.innerHTML = rows.map(w =>
-      `<li><a href="${w.file}"><span class="date">${fmt(w.date)}</span>
-        <span class="title">${w.title}<span class="where">${w.place}</span>
-        <span class="where">${w.time||""}${w.rating!=null ? " · " + w.rating + " " + w.ratingText : ""}</span>${tagsOf(w).length ? `<span class="where">${tagsOf(w).map(esc).join(" · ")}</span>` : ""}</span>
-        <span class="dist">${w.distance} ${UNIT}</span></a></li>`).join("");
-    none.hidden = rows.length > 0;
-    document.getElementById("count").textContent = `Showing ${rows.length} of ${walks.length} walks`;
-  }
-  document.getElementById("q").addEventListener("input", e => render(e.target.value));
-  const side = document.getElementById("side"), wide = matchMedia("(min-width:56rem)");
-  const syncSide = () => { side.open = wide.matches; };
-  syncSide(); wide.addEventListener("change", syncSide);
-  renderYears();
-  renderTags();
-  render();
-</script>
+    initCarousel();
+  </script>
+  <script>window.goatcounter = { path: "/photos" };</script>
 <script data-goatcounter="https://walkdiary.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
