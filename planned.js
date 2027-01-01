@@ -11,4 +11,5 @@
  *          gpx          optional, the file name in the planned-gpx folder, e.g. "kilmaurs-circular.gpx"
  */
 const PLANNED = [
+    { title:"New Cumnock", place:"New Cumnock, East Ayrshire", description:"A gentle stroll along Afton Water from New Cumnock, taking in country lanes and back via Knockshinnoch Lagoons", distance:7.6, ascent:190, descent:190, gpx:"new cumnock.gpx" },
 ];
