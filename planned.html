@@ -128,11 +128,17 @@
         maxZoom: 18, attribution: '&copy; OpenStreetMap contributors | Map style: <a href="https://www.cyclosm.org">CyclOSM</a>'
       }).addTo(map);
       var line = L.polyline(pts, { color: "#6b4a7a", weight: 4, opacity: .9 }).addTo(map);
-      L.circleMarker(pts[0], { radius: 7, color: "#fff", weight: 2, fillColor: "#2e7d32", fillOpacity: 1 }).addTo(map).bindTooltip("Start");
-      L.circleMarker(pts[pts.length - 1], { radius: 7, color: "#fff", weight: 2, fillColor: "#c62828", fillOpacity: 1 }).addTo(map).bindTooltip("Finish");
+      var first = pts[0], last = pts[pts.length - 1];
+      var gap = L.latLng ? L.latLng(first).distanceTo(L.latLng(last)) : 0;
+      function dot(pt, colour, label) {
+        L.circleMarker(pt, { radius: 8, color: "#fff", weight: 2, fillColor: colour, fillOpacity: 1 }).addTo(map).bindTooltip(label);
+      }
+      var loop = gap < 150;
+      if (loop) { dot(first, "#2e7d32", "Start / finish"); }
+      else { dot(first, "#2e7d32", "Start"); dot(last, "#c62828", "Finish"); }
       map.fitBounds(line.getBounds(), { padding: [20, 20] });
       box._map = map; box.setAttribute("data-done", "1");
-      note.textContent = "Green is the start, red is the finish. Pinch or use + and - to zoom.";
+      note.textContent = loop ? "Green marks the start and finish. Pinch or use + and - to zoom." : "Green is the start, red is the finish. Pinch or use + and - to zoom.";
     }).catch(function (err) {
       box.hidden = true; b.textContent = "Show route";
       note.hidden = false; note.textContent = err.message + " You can still download the GPX.";
