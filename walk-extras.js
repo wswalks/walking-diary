@@ -35,7 +35,7 @@
     ".te-line{fill:none;stroke:var(--heather);stroke-width:2;stroke-linejoin:round}" +
     ".te-cursor{stroke:var(--bracken);stroke-width:1.5}.te-dot{fill:var(--bracken);stroke:var(--surface);stroke-width:2}" +
     ".te-read{min-height:1.5rem;margin:.4rem 0 0;font-size:.95rem;color:var(--ink)}" +
-    ".te-map{height:19rem;margin:.4rem 0 .2rem;border:1px solid var(--line);border-radius:3px;isolation:isolate;background:var(--surface)}" +
+    ".te-map{height:clamp(22rem,65vh,42rem);margin:.4rem 0 .2rem;border:1px solid var(--line);border-radius:3px;isolation:isolate;background:var(--surface)}" +
     ".te-map.te-wait{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.9rem}" +
     ".te-stats{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;font-size:.9rem;color:var(--muted);margin:.3rem 0 0}" +
     ".te-stats b{color:var(--ink)}";
@@ -190,6 +190,7 @@
         marker = L.circleMarker(pending || pts[0], { radius: 9, color: "#fff", weight: 3, fillColor: "#e0902a", fillOpacity: 1 }).addTo(map);
         map.fitBounds(line.getBounds(), { padding: [20, 20] });
         if (pending) pending = null;
+        window.addEventListener("resize", function () { map.invalidateSize(); });
       }).catch(function () { box.style.display = "none"; });
     }
     if ("IntersectionObserver" in window) {
