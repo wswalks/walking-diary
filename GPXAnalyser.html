@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPX Batch Terrain &amp; Surface Analyser</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --surface: #ffffff;
+      --surface-alt: #f0eee9;
+      --border: #ddd8ce;
+      --text: #1e293b;
+      --text-muted: #5b6676;
+      --primary: #146c43;
+      --primary-hover: #0f5132;
+      --primary-soft: #e6f4ec;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --sky: #0369a1;
+      --sky-soft: #e0f2fe;
+      --red: #b91c1c;
+      --red-soft: #fee2e2;
+      --slate: #334155;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #11161d;
+        --surface: #18202a;
+        --surface-alt: #212b38;
+        --border: #2e3b4d;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --primary: #22995d;
+        --primary-hover: #1b7f4c;
+        --primary-soft: rgba(34, 153, 93, 0.16);
+        --amber: #f59e0b;
+        --amber-soft: rgba(245, 158, 11, 0.16);
+        --sky: #38bdf8;
+        --sky-soft: rgba(56, 189, 248, 0.16);
+        --red: #f87171;
+        --red-soft: rgba(248, 113, 113, 0.16);
+        --slate: #e2e8f0;
+        --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    @media (min-width: 640px) {
+      .container {
+        padding: 32px 24px 64px;
+      }
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow);
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header p {
+      margin: 2px 0 0;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .upload-row {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    @media (min-width: 720px) {
+      .upload-row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .upload-copy h2 {
+      margin: 0 0 4px;
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+
+    .upload-copy p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s ease, transform 0.08s ease, opacity 0.15s ease;
+      min-height: 46px;
+      text-decoration: none;
+      font-family: inherit;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-amber {
+      background: var(--amber);
+      color: #fff;
+    }
+
+    .btn-amber:hover:not(:disabled) {
+      filter: brightness(0.92);
+    }
+
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      filter: brightness(0.96);
+    }
+
+    .btn-dark {
+      background: var(--slate);
+      color: var(--bg);
+    }
+
+    .btn-dark:hover:not(:disabled) {
+      opacity: 0.92;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Controls Grid */
+    .controls-section {
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 16px;
+      background: var(--surface-alt);
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+    }
+
+    .slider-label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1 1 180px;
+      min-width: 140px;
+      accent-color: var(--primary);
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .slider-value {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--primary);
+      min-width: 44px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* Summary Counters */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .stats-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .stat-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+
+    .stat-box .label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .stat-box .value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .value-done { color: var(--primary); }
+    .value-failed { color: var(--red); }
+    .value-pending { color: var(--sky); }
+
+    /* Progress Bar */
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      margin-bottom: 6px;
+      gap: 10px;
+    }
+
+    .progress-text {
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .progress-pct {
+      font-weight: 700;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.25s ease;
+    }
+
+    /* Live Status Log */
+    .log-box {
+      margin-top: 14px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      max-height: 120px;
+      overflow-y: auto;
+      line-height: 1.45;
+    }
+
+    .log-line {
+      margin: 0;
+      word-break: break-word;
+    }
+
+    /* Table Card */
+    .table-card {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .table-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    @media (min-width: 680px) {
+      .table-header {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .table-header h2 {
+      margin: 0;
+      font-size: 1.12rem;
+    }
+
+    .table-header p {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    thead th {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th.num, td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    tbody td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: var(--surface-alt);
+    }
+
+    .walk-name {
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Status Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .badge-pending {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      border-color: var(--border);
+    }
+
+    .badge-processing {
+      background: var(--sky-soft);
+      color: var(--sky);
+    }
+
+    .badge-retrying {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .badge-done {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .badge-failed {
+      background: var(--red-soft);
+      color: var(--red);
+      cursor: pointer;
+    }
+
+    .spinner {
+      width: 11px;
+      height: 11px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .footnote {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+    }
+
+    .footnote strong {
+      color: var(--text);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="logo" aria-hidden="true">
+        <svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 18l6-9 4 5 3-4 5 8H3z" />
+        </svg>
+      </div>
+      <div>
+        <h1>GPX Batch Terrain &amp; Surface Analyser</h1>
+        <p>Tap to select multiple GPX walks &bull; Automatic Overpass retries &bull; CSV export</p>
+      </div>
+    </header>
+
+    <!-- Upload & Controls Card -->
+    <section class="card">
+      <div class="upload-row">
+        <div class="upload-copy">
+          <h2>1. Select GPX Files</h2>
+          <p>Choose one or multiple <strong>.gpx</strong> files from your iPad Files app or computer. macOS metadata files (<code>._*</code>) are skipped automatically.</p>
+        </div>
+        <div>
+          <input type="file" id="gpxInput" accept=".gpx,application/gpx+xml,text/xml" multiple class="sr-only" />
+          <label for="gpxInput" class="btn btn-primary">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" />
+            </svg>
+            Choose GPX Files
+          </label>
+        </div>
+      </div>
+
+      <div id="controlsSection" class="controls-section hidden">
+        <!-- Configurable Delay Slider -->
+        <div class="slider-row">
+          <label for="delaySlider" class="slider-label">Delay between walks:</label>
+          <input type="range" id="delaySlider" min="1" max="10" step="1" value="3" />
+          <span id="delayValue" class="slider-value">3s</span>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="action-bar">
+          <button type="button" id="startBtn" class="btn btn-primary">
+            <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            <span id="startBtnLabel">Start Analysis</span>
+          </button>
+
+          <button type="button" id="pauseBtn" class="btn btn-secondary" disabled>
+            <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+            </svg>
+            Pause
+          </button>
+
+          <button type="button" id="retryFailedBtn" class="btn btn-amber" disabled>
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Retry Failed Only
+          </button>
+
+          <button type="button" id="clearBtn" class="btn btn-secondary">
+            Clear All
+          </button>
+        </div>
+
+        <!-- Live Counters -->
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="label">Total</div>
+            <div class="value" id="statTotal">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">Done</div>
+            <div class="value value-done" id="statDone">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">Failed</div>
+            <div class="value value-failed" id="statFailed">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">Pending</div>
+            <div class="value value-pending" id="statPending">0</div>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div>
+          <div class="progress-meta">
+            <span id="statusText" class="progress-text">Ready to analyse</span>
+            <span id="progressPct" class="progress-pct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Live Status Log -->
+        <div id="logBox" class="log-box" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Results Table Card -->
+    <section id="tableCard" class="card table-card hidden">
+      <div class="table-header">
+        <div>
+          <h2>Results</h2>
+          <p>Distances in miles. Uses explicit OSM <code>surface</code> tags with rural UK <code>tracktype</code> / <code>highway</code> fallbacks.</p>
+        </div>
+        <div class="action-bar">
+          <button type="button" id="copyCsvBtn" class="btn btn-dark">Copy CSV</button>
+          <button type="button" id="downloadCsvBtn" class="btn btn-primary">Download CSV</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Walk No</th>
+              <th>Name</th>
+              <th class="num">Total (mi)</th>
+              <th class="num">Paved (mi)</th>
+              <th class="num">Gravel/Track (mi)</th>
+              <th class="num">Grass/Natural (mi)</th>
+              <th class="num">Unknown (mi)</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Footer Tip -->
+    <footer class="footnote">
+      <strong>Built for reliability:</strong> Each walk automatically rotates across three OpenStreetMap Overpass mirrors (<code>overpass-api.de</code>, <code>overpass.kumi.systems</code>, <code>overpass.openstreetmap.fr</code>) and retries up to <strong>3 times</strong> with exponential backoff (<strong>5s &rarr; 12s &rarr; 25s</strong>) on 429, 504, timeout, or network errors. Long tracks are automatically split into smaller bounding boxes to stay within Overpass memory limits.
+    </footer>
+  </div>
+
+  <!-- Non-blocking Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // =========================================================================
+    // Configuration
+    // =========================================================================
+    const OVERPASS_MIRRORS = [
+      'https://overpass-api.de/api/interpreter',
+      'https://overpass.kumi.systems/api/interpreter',
+      'https://overpass.openstreetmap.fr/api/interpreter',
+    ];
+    const RETRY_BACKOFF_MS = [5000, 12000, 25000]; // 3 retries with backoff
+    const REQUEST_TIMEOUT_MS = 28000;
+    const MILES_PER_METER = 0.000621371;
+    const BBOX_PAD_DEG = 0.0012;
+    const MAX_CHUNK_SPAN_DEG = 0.045; // Split long tracks into ~4-5 km boxes
+    const VERTEX_MATCH_THRESHOLD_SQ = 0.0005 * 0.0005;
+
+    const state = {
+      items: [], // { id, file, walkNo, name, totalMi, pavedMi, gravelMi, grassMi, unknownMi, status, statusNote, errorMsg }
+      isRunning: false,
+      pauseRequested: false,
+      mirrorIndex: 0,
+    };
+
+    // =========================================================================
+    // DOM References
+    // =========================================================================
+    const gpxInput = document.getElementById('gpxInput');
+    const controlsSection = document.getElementById('controlsSection');
+    const delaySlider = document.getElementById('delaySlider');
+    const delayValue = document.getElementById('delayValue');
+    const startBtn = document.getElementById('startBtn');
+    const startBtnLabel = document.getElementById('startBtnLabel');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const retryFailedBtn = document.getElementById('retryFailedBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const statTotal = document.getElementById('statTotal');
+    const statDone = document.getElementById('statDone');
+    const statFailed = document.getElementById('statFailed');
+    const statPending = document.getElementById('statPending');
+    const statusText = document.getElementById('statusText');
+    const progressPct = document.getElementById('progressPct');
+    const progressFill = document.getElementById('progressFill');
+    const logBox = document.getElementById('logBox');
+    const tableCard = document.getElementById('tableCard');
+    const tableBody = document.getElementById('tableBody');
+    const copyCsvBtn = document.getElementById('copyCsvBtn');
+    const downloadCsvBtn = document.getElementById('downloadCsvBtn');
+    const toast = document.getElementById('toast');
+
+    // =========================================================================
+    // Utilities
+    // =========================================================================
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    function addLog(msg) {
+      const now = new Date();
+      const ts = now.toTimeString().slice(0, 8);
+      const p = document.createElement('p');
+      p.className = 'log-line';
+      p.textContent = `[${ts}] ${msg}`;
+      logBox.appendChild(p);
+      while (logBox.children.length > 80) {
+        logBox.removeChild(logBox.firstChild);
+      }
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function extractWalkNo(filename) {
+      return filename.replace(/^walk-/i, '').replace(/\.gpx$/i, '');
+    }
+
+    function haversineMeters(a, b) {
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(b.lat - a.lat);
+      const dLon = toRad(b.lon - a.lon);
+      const s =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+    }
+
+    // =========================================================================
+    // GPX Parsing & Classification
+    // =========================================================================
+    function parseGpx(xmlText) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlText, 'application/xml');
+      let nodes = Array.from(doc.querySelectorAll('trkpt'));
+      if (nodes.length === 0) {
+        nodes = Array.from(doc.querySelectorAll('rtept'));
+      }
+
+      const pts = [];
+      for (const n of nodes) {
+        const lat = parseFloat(n.getAttribute('lat'));
+        const lon = parseFloat(n.getAttribute('lon'));
+        if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+          pts.push({ lat, lon });
+        }
+      }
+
+      const nameEl =
+        doc.querySelector('trk > name') ||
+        doc.querySelector('metadata > name') ||
+        doc.querySelector('name');
+      const name = nameEl ? nameEl.textContent.trim() : '';
+
+      return { name, pts };
+    }
+
+    function classifyWay(tags = {}) {
+      const s = (tags.surface || '').toLowerCase().trim();
+      const h = (tags.highway || '').toLowerCase().trim();
+      const t = (tags.tracktype || '').toLowerCase().trim();
+
+      if (['asphalt', 'paved', 'concrete', 'paving_stones', 'cobblestone', 'sett', 'metal', 'wood'].includes(s)) {
+        return 'Paved';
+      }
+      if (['gravel', 'fine_gravel', 'compacted', 'pebblestone', 'crushed_limestone', 'woodchips'].includes(s)) {
+        return 'Gravel';
+      }
+      if (['grass', 'dirt', 'earth', 'ground', 'mud', 'sand', 'peat', 'turf', 'moss', 'unpaved'].includes(s)) {
+        return 'Grass';
+      }
+
+      // Rural UK fallback logic
+      if (['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'service', 'living_street', 'cycleway'].includes(h)) {
+        return 'Paved';
+      }
+      if (t === 'grade1') return 'Paved';
+      if (t === 'grade2' || t === 'grade3') return 'Gravel';
+      if (t === 'grade4' || t === 'grade5') return 'Grass';
+      if (['path', 'footway', 'bridleway', 'pedestrian', 'steps'].includes(h)) return 'Grass';
+      if (h === 'track') return 'Gravel';
+
+      return 'Unknown';
+    }
+
+    function nearestCategory(pt, ways) {
+      let bestDistSq = Infinity;
+      let bestCat = 'Unknown';
+      for (const w of ways) {
+        if (!w.geometry) continue;
+        for (const g of w.geometry) {
+          const dLat = pt.lat - g.lat;
+          const dLon = pt.lon - g.lon;
+          const dSq = dLat * dLat + dLon * dLon;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            bestCat = classifyWay(w.tags);
+          }
+        }
+      }
+      return bestDistSq <= VERTEX_MATCH_THRESHOLD_SQ ? bestCat : 'Unknown';
+    }
+
+    /**
+     * Build one or more tight bounding boxes along the track so long walks
+     * don't pull huge Overpass payloads or hit server memory limits.
+     */
+    function buildTrackBboxes(pts) {
+      let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+      for (const p of pts) {
+        if (p.lat < minLat) minLat = p.lat;
+        if (p.lat > maxLat) maxLat = p.lat;
+        if (p.lon < minLon) minLon = p.lon;
+        if (p.lon > maxLon) maxLon = p.lon;
+      }
+
+      const spanLat = maxLat - minLat;
+      const spanLon = maxLon - minLon;
+      if (spanLat <= MAX_CHUNK_SPAN_DEG && spanLon <= MAX_CHUNK_SPAN_DEG) {
+        return [{
+          minLat: minLat - BBOX_PAD_DEG,
+          maxLat: maxLat + BBOX_PAD_DEG,
+          minLon: minLon - BBOX_PAD_DEG,
+          maxLon: maxLon + BBOX_PAD_DEG,
+        }];
+      }
+
+      // Split track into chunks of points
+      const chunkCount = Math.min(4, Math.ceil(Math.max(spanLat, spanLon) / MAX_CHUNK_SPAN_DEG));
+      const chunkSize = Math.ceil(pts.length / chunkCount);
+      const boxes = [];
+      for (let i = 0; i < pts.length; i += chunkSize) {
+        const slice = pts.slice(Math.max(0, i - 1), Math.min(pts.length, i + chunkSize));
+        let cMinLat = Infinity, cMaxLat = -Infinity, cMinLon = Infinity, cMaxLon = -Infinity;
+        for (const p of slice) {
+          if (p.lat < cMinLat) cMinLat = p.lat;
+          if (p.lat > cMaxLat) cMaxLat = p.lat;
+          if (p.lon < cMinLon) cMinLon = p.lon;
+          if (p.lon > cMaxLon) cMaxLon = p.lon;
+        }
+        boxes.push({
+          minLat: cMinLat - BBOX_PAD_DEG,
+          maxLat: cMaxLat + BBOX_PAD_DEG,
+          minLon: cMinLon - BBOX_PAD_DEG,
+          maxLon: cMaxLon + BBOX_PAD_DEG,
+        });
+      }
+      return boxes;
+    }
+
+    // =========================================================================
+    // Overpass Fetch with Mirror Rotation & Exponential Backoff
+    // =========================================================================
+    async function fetchBboxWithRetry(bbox, item) {
+      const query = `[out:json][timeout:25];way["highway"](${bbox.minLat.toFixed(6)},${bbox.minLon.toFixed(6)},${bbox.maxLat.toFixed(6)},${bbox.maxLon.toFixed(6)});out tags geom;`;
+
+      const maxAttempts = RETRY_BACKOFF_MS.length + 1;
+      let lastError = null;
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const mirrorUrl = OVERPASS_MIRRORS[state.mirrorIndex % OVERPASS_MIRRORS.length];
+        state.mirrorIndex++;
+        const mirrorHost = new URL(mirrorUrl).hostname;
+
+        if (attempt > 0) {
+          const waitMs = RETRY_BACKOFF_MS[attempt - 1];
+          item.status = 'retrying';
+          item.statusNote = `Retry ${attempt}/${RETRY_BACKOFF_MS.length} (${Math.round(waitMs / 1000)}s)`;
+          refreshRow(item);
+          addLog(`Walk ${item.walkNo}: waiting ${Math.round(waitMs / 1000)}s then retrying via ${mirrorHost}...`);
+          updateSummary(`Retrying walk ${item.walkNo} in ${Math.round(waitMs / 1000)}s...`);
+          await sleep(waitMs);
+          if (state.pauseRequested) throw new Error('Paused by user');
+        }
+
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+          const res = await fetch(mirrorUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+            body: 'data=' + encodeURIComponent(query),
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+
+          if (res.ok) {
+            const json = await res.json();
+            return Array.isArray(json.elements) ? json.elements : [];
+          }
+
+          lastError = new Error(`HTTP ${res.status} from ${mirrorHost}`);
+          addLog(`Walk ${item.walkNo}: ${lastError.message}`);
+        } catch (err) {
+          const reason = err.name === 'AbortError' ? 'timeout' : (err.message || 'network error');
+          lastError = new Error(`${reason} (${mirrorHost})`);
+          addLog(`Walk ${item.walkNo}: ${lastError.message}`);
+        }
+      }
+
+      throw lastError || new Error('All Overpass mirrors failed');
+    }
+
+    // =========================================================================
+    // UI Rendering
+    // =========================================================================
+    function updateSummary(message) {
+      const total = state.items.length;
+      const done = state.items.filter((i) => i.status === 'done').length;
+      const failed = state.items.filter((i) => i.status === 'failed').length;
+      const pending = state.items.filter((i) => ['pending', 'processing', 'retrying'].includes(i.status)).length;
+
+      statTotal.textContent = total;
+      statDone.textContent = done;
+      statFailed.textContent = failed;
+      statPending.textContent = pending;
+
+      const finished = done + failed;
+      const pct = total > 0 ? Math.round((finished / total) * 100) : 0;
+      progressPct.textContent = `${pct}%`;
+      progressFill.style.width = `${pct}%`;
+
+      if (message !== undefined) {
+        statusText.textContent = message;
+      }
+
+      startBtn.disabled = state.isRunning || pending === 0;
+      pauseBtn.disabled = !state.isRunning;
+      retryFailedBtn.disabled = state.isRunning || failed === 0;
+      clearBtn.disabled = state.isRunning || total === 0;
+
+      if (!state.isRunning && finished > 0 && pending > 0) {
+        startBtnLabel.textContent = 'Resume Analysis';
+      } else {
+        startBtnLabel.textContent = 'Start Analysis';
+      }
+    }
+
+    function renderBadge(item) {
+      if (item.status === 'done') {
+        return `<span class="badge badge-done">Done</span>`;
+      }
+      if (item.status === 'processing') {
+        return `<span class="badge badge-processing"><span class="spinner"></span>Processing</span>`;
+      }
+      if (item.status === 'retrying') {
+        return `<span class="badge badge-retrying"><span class="spinner"></span>${escapeHtml(item.statusNote || 'Retrying')}</span>`;
+      }
+      if (item.status === 'failed') {
+        const title = escapeHtml(item.errorMsg || 'Failed — tap to retry');
+        return `<button type="button" class="badge badge-failed" data-retry-id="${item.id}" title="${title}">Failed &middot; Retry</button>`;
+      }
+      return `<span class="badge badge-pending">Pending</span>`;
+    }
+
+    function createRow(item) {
+      const fmt = (v) => (v === null ? '&mdash;' : v.toFixed(2));
+      const tr = document.createElement('tr');
+      tr.id = `row-${item.id}`;
+      tr.innerHTML = `
+        <td><strong>${escapeHtml(item.walkNo)}</strong></td>
+        <td class="walk-name" title="${escapeHtml(item.name || item.file.name)}">${escapeHtml(item.name || '—')}</td>
+        <td class="num"><strong>${fmt(item.totalMi)}</strong></td>
+        <td class="num">${fmt(item.pavedMi)}</td>
+        <td class="num">${fmt(item.gravelMi)}</td>
+        <td class="num">${fmt(item.grassMi)}</td>
+        <td class="num">${fmt(item.unknownMi)}</td>
+        <td>${renderBadge(item)}</td>
+      `;
+      return tr;
+    }
+
+    function renderAllRows() {
+      tableBody.innerHTML = '';
+      for (const item of state.items) {
+        tableBody.appendChild(createRow(item));
+      }
+    }
+
+    function refreshRow(item) {
+      const oldRow = document.getElementById(`row-${item.id}`);
+      const newRow = createRow(item);
+      if (oldRow) oldRow.replaceWith(newRow);
+      else tableBody.appendChild(newRow);
+    }
+
+    // =========================================================================
+    // Processing Pipeline
+    // =========================================================================
+    async function processWalk(item) {
+      item.status = 'processing';
+      item.statusNote = '';
+      item.errorMsg = '';
+      refreshRow(item);
+      updateSummary(`Processing walk ${item.walkNo} (${item.file.name})...`);
+
+      try {
+        const xmlText = await item.file.text();
+        const { name, pts } = parseGpx(xmlText);
+        if (name) item.name = name;
+
+        if (pts.length < 2) {
+          item.totalMi = 0;
+          item.pavedMi = 0;
+          item.gravelMi = 0;
+          item.grassMi = 0;
+          item.unknownMi = 0;
+          item.status = 'done';
+          addLog(`Walk ${item.walkNo}: empty track (0.00 mi).`);
+          refreshRow(item);
+          return;
+        }
+
+        const boxes = buildTrackBboxes(pts);
+        const waysById = new Map();
+
+        for (let b = 0; b < boxes.length; b++) {
+          if (boxes.length > 1) {
+            item.status = 'processing';
+            item.statusNote = `Part ${b + 1}/${boxes.length}`;
+            refreshRow(item);
+          }
+          const elements = await fetchBboxWithRetry(boxes[b], item);
+          for (const el of elements) {
+            if (el.id != null) waysById.set(el.id, el);
+          }
+          if (b < boxes.length - 1) {
+            await sleep(800); // Small gap between sub-boxes
+          }
+        }
+
+        const ways = Array.from(waysById.values());
+        const totals = { Paved: 0, Gravel: 0, Grass: 0, Unknown: 0 };
+        let totalMeters = 0;
+
+        for (let i = 1; i < pts.length; i++) {
+          const seg = haversineMeters(pts[i - 1], pts[i]);
+          totalMeters += seg;
+          totals[nearestCategory(pts[i], ways)] += seg;
+        }
+
+        item.totalMi = totalMeters * MILES_PER_METER;
+        item.pavedMi = totals.Paved * MILES_PER_METER;
+        item.gravelMi = totals.Gravel * MILES_PER_METER;
+        item.grassMi = totals.Grass * MILES_PER_METER;
+        item.unknownMi = totals.Unknown * MILES_PER_METER;
+        item.status = 'done';
+        addLog(`Walk ${item.walkNo}: done (${item.totalMi.toFixed(2)} mi, ${ways.length} OSM ways).`);
+      } catch (err) {
+        if (err.message === 'Paused by user') {
+          item.status = 'pending';
+          item.statusNote = '';
+        } else {
+          item.status = 'failed';
+          item.errorMsg = err.message || 'Request failed';
+          addLog(`Walk ${item.walkNo}: FAILED (${item.errorMsg}).`);
+        }
+      }
+
+      refreshRow(item);
+    }
+
+    async function runQueue() {
+      if (state.isRunning) return;
+      state.isRunning = true;
+      state.pauseRequested = false;
+      updateSummary('Starting batch...');
+
+      const queue = state.items.filter((i) => i.status === 'pending');
+
+      for (let i = 0; i < queue.length; i++) {
+        if (state.pauseRequested) break;
+
+        await processWalk(queue[i]);
+        updateSummary();
+
+        if (i < queue.length - 1 && !state.pauseRequested) {
+          const delaySec = Number(delaySlider.value) || 3;
+          updateSummary(`Waiting ${delaySec}s before next walk...`);
+          await sleep(delaySec * 1000);
+        }
+      }
+
+      state.isRunning = false;
+      const paused = state.pauseRequested;
+      state.pauseRequested = false;
+
+      if (paused) {
+        updateSummary('Paused. Tap Resume Analysis to continue.');
+        addLog('Batch paused by user.');
+      } else {
+        const failed = state.items.filter((i) => i.status === 'failed').length;
+        updateSummary(
+          failed > 0
+            ? `Finished with ${failed} failed walk${failed === 1 ? '' : 's'}. Tap "Retry Failed Only" to re-run them.`
+            : 'All walks analysed successfully!'
+        );
+        addLog(failed > 0 ? `Batch complete (${failed} failed).` : 'Batch complete (0 failed).');
+      }
+    }
+
+    // =========================================================================
+    // CSV Export
+    // =========================================================================
+    function buildCsv() {
+      const header = 'Walk No,Name,Total (mi),Paved (mi),Gravel/Track (mi),Grass/Natural (mi),Unknown (mi),Status';
+      const rows = state.items.map((item) => {
+        const name = (item.name || '').replace(/"/g, '""');
+        const fmt = (v) => (v === null ? '' : v.toFixed(2));
+        return `"${item.walkNo}","${name}",${fmt(item.totalMi)},${fmt(item.pavedMi)},${fmt(item.gravelMi)},${fmt(item.grassMi)},${fmt(item.unknownMi)},"${item.status}"`;
+      });
+      return [header, ...rows].join('\n');
+    }
+
+    // =========================================================================
+    // Event Listeners
+    // =========================================================================
+    delaySlider.addEventListener('input', () => {
+      delayValue.textContent = `${delaySlider.value}s`;
+    });
+
+    gpxInput.addEventListener('change', (e) => {
+      const raw = Array.from(e.target.files || []);
+      if (raw.length === 0) return;
+
+      const valid = raw
+        .filter((f) => !f.name.startsWith('._') && f.name.toLowerCase().endsWith('.gpx'))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+      const skipped = raw.length - valid.length;
+
+      state.items = valid.map((file, idx) => ({
+        id: idx,
+        file,
+        walkNo: extractWalkNo(file.name),
+        name: '',
+        totalMi: null,
+        pavedMi: null,
+        gravelMi: null,
+        grassMi: null,
+        unknownMi: null,
+        status: 'pending',
+        statusNote: '',
+        errorMsg: '',
+      }));
+
+      controlsSection.classList.remove('hidden');
+      tableCard.classList.remove('hidden');
+      logBox.innerHTML = '';
+      addLog(`Loaded ${valid.length} GPX file${valid.length === 1 ? '' : 's'}${skipped > 0 ? ` (skipped ${skipped} metadata/non-GPX file${skipped === 1 ? '' : 's'})` : ''}.`);
+      renderAllRows();
+      updateSummary(`${valid.length} walk${valid.length === 1 ? '' : 's'} queued. Tap Start Analysis to begin.`);
+    });
+
+    startBtn.addEventListener('click', runQueue);
+
+    pauseBtn.addEventListener('click', () => {
+      if (state.isRunning) {
+        state.pauseRequested = true;
+        pauseBtn.disabled = true;
+        updateSummary('Pausing after current request...');
+      }
+    });
+
+    retryFailedBtn.addEventListener('click', () => {
+      let count = 0;
+      for (const item of state.items) {
+        if (item.status === 'failed') {
+          item.status = 'pending';
+          item.statusNote = '';
+          item.errorMsg = '';
+          refreshRow(item);
+          count++;
+        }
+      }
+      if (count > 0) {
+        addLog(`Re-queued ${count} failed walk${count === 1 ? '' : 's'}.`);
+        runQueue();
+      }
+    });
+
+    tableBody.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-retry-id]');
+      if (!btn || state.isRunning) return;
+      const id = Number(btn.getAttribute('data-retry-id'));
+      const item = state.items.find((i) => i.id === id);
+      if (!item) return;
+      item.status = 'pending';
+      item.errorMsg = '';
+      refreshRow(item);
+      addLog(`Re-queued walk ${item.walkNo}.`);
+      runQueue();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      state.items = [];
+      gpxInput.value = '';
+      tableBody.innerHTML = '';
+      logBox.innerHTML = '';
+      controlsSection.classList.add('hidden');
+      tableCard.classList.add('hidden');
+      updateSummary('Ready');
+    });
+
+    copyCsvBtn.addEventListener('click', () => {
+      const ta = document.createElement('textarea');
+      ta.value = buildCsv();
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('CSV copied to clipboard');
+      } catch {
+        showToast('Could not copy CSV');
+      }
+      document.body.removeChild(ta);
+    });
+
+    downloadCsvBtn.addEventListener('click', () => {
+      const blob = new Blob([buildCsv()], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'walk-surfaces.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded walk-surfaces.csv');
+    });
+  </script>
+</body>
+</html>
