@@ -154,8 +154,9 @@
     var sec = h("section"); sec.id = "terrain-elev";
     sec.appendChild(h("h2", null, "Terrain and elevation"));
     box.forEach(function (b) { if (b) sec.appendChild(b); });
-    var anchor = document.querySelector("article") || document.querySelector("main > :last-child");
-    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(sec, document.querySelector("article"));
+    /* after the Notes, so the photo and notes stay side by side */
+    var art = document.querySelector("main > article");
+    if (art) art.insertAdjacentElement("afterend", sec);
     else document.querySelector("main").appendChild(sec);
     box.forEach(function (b) { if (b && b.draw) b.draw(); });
   }
@@ -164,9 +165,17 @@
     var terrain = (typeof TERRAIN !== "undefined" && TERRAIN[id]) ? surfaceBlock(TERRAIN[id]) : null;
     var profile = null, done = function () { if (terrain || profile) place([terrain, profile]); };
     if (!gpxLink) { done(); return; }
-    fetch(gpxLink.getAttribute("href")).then(function (r) { if (!r.ok) throw 0; return r.text(); })
-      .then(function (t) { var p = parseGpx(t); if (p) profile = profileBlock(p); })
-      .catch(function () {}).then(done);
+    /* try the page's own GPX link first, then the same name with a dash or dot in the solo-walk number */
+    var href = gpxLink.getAttribute("href"), tries = [href];
+    var dm = /^(.*walk-\d+)[-.](\d+)\.gpx$/.exec(href);
+    if (dm) { tries.push(dm[1] + "." + dm[2] + ".gpx"); tries.push(dm[1] + "-" + dm[2] + ".gpx"); }
+    tries = tries.filter(function (u, i) { return tries.indexOf(u) === i; });
+    (function next(i) {
+      if (i >= tries.length) { done(); return; }
+      fetch(tries[i]).then(function (r) { if (!r.ok) throw 0; return r.text(); })
+        .then(function (t) { var p = parseGpx(t); if (!p) throw 0; profile = profileBlock(p); done(); })
+        .catch(function () { next(i + 1); });
+    })(0);
   }
 
   var s = document.createElement("script");
