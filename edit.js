@@ -52,6 +52,15 @@
   document.head.appendChild(css);
 
   /* ---- one-off setup / switch off, driven by the address hash ---- */
+  /* Terrain and elevation section: loaded from walk-extras.js, next to this file. */
+  (function () {
+    var me = document.currentScript && document.currentScript.src;
+    if (!me || !document.querySelector(".walk-head") || document.getElementById("terrain-elev")) return;
+    var s = document.createElement("script");
+    s.src = me.replace(/[^\/]*(\?.*)?$/, "") + "walk-extras.js";
+    document.head.appendChild(s);
+  })();
+
   /* Walk pages were built before the Planned page existed: add its menu link here, once. */
   (function () {
     var nav = document.querySelector(".site-nav .wrap");
