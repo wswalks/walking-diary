@@ -35,6 +35,8 @@
     ".te-line{fill:none;stroke:var(--heather);stroke-width:2;stroke-linejoin:round}" +
     ".te-cursor{stroke:var(--bracken);stroke-width:1.5}.te-dot{fill:var(--bracken);stroke:var(--surface);stroke-width:2}" +
     ".te-read{min-height:1.5rem;margin:.4rem 0 0;font-size:.95rem;color:var(--ink)}" +
+    ".te-map{height:19rem;margin:.4rem 0 .2rem;border:1px solid var(--line);border-radius:3px;isolation:isolate;background:var(--surface)}" +
+    ".te-map.te-wait{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.9rem}" +
     ".te-stats{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;font-size:.9rem;color:var(--muted);margin:.3rem 0 0}" +
     ".te-stats b{color:var(--ink)}";
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
@@ -74,15 +76,15 @@
     var re = /<trkpt[^>]*?lat="([-\d.]+)"[^>]*?lon="([-\d.]+)"[^>]*>\s*(?:<ele>([-\d.]+)<\/ele>)?/g, m, pts = [];
     while ((m = re.exec(text))) if (m[3] !== undefined) pts.push([parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]) * 3.28084]);
     if (pts.length < 10) return null;
-    var d = 0, out = [[0, pts[0][2]]], R = 3958.761, rad = Math.PI / 180;
+    var d = 0, out = [[0, pts[0][2], pts[0][0], pts[0][1]]], R = 3958.761, rad = Math.PI / 180;
     for (var i = 1; i < pts.length; i++) {
       var a = pts[i - 1], b = pts[i], dp = (b[0] - a[0]) * rad, dl = (b[1] - a[1]) * rad;
       var q = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dl / 2) * Math.sin(dl / 2);
-      d += 2 * R * Math.asin(Math.sqrt(q)); out.push([d, b[2]]);
+      d += 2 * R * Math.asin(Math.sqrt(q)); out.push([d, b[2], b[0], b[1]]);
     }
     var sm = out.map(function (p, i) {                       /* light smoothing, 5 points */
       var s = 0, c = 0; for (var k = i - 2; k <= i + 2; k++) if (out[k]) { s += out[k][1]; c++; }
-      return [p[0], s / c];
+      return [p[0], s / c, p[2], p[3]];
     });
     var step = Math.max(1, Math.floor(sm.length / 500)), red = [];
     for (var j = 0; j < sm.length; j += step) red.push(sm[j]);
@@ -141,11 +143,59 @@
       var span = 0.1, j = i; while (j < p.length - 1 && p[j][0] < d + span) j++;
       var k = i; while (k > 0 && p[k][0] > d - span) k--;
       var run = (p[j][0] - p[k][0]) * 5280, grade = run > 0 ? (p[j][1] - p[k][1]) / run * 100 : 0;
+      if (box.onMove) box.onMove(a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f);
       cur.setAttribute("x1", x(d)); cur.setAttribute("x2", x(d)); cur.setAttribute("visibility", "visible");
       dot.setAttribute("cx", x(d)); dot.setAttribute("cy", y(el)); dot.setAttribute("visibility", "visible");
       read.innerHTML = "<b>" + d.toFixed(1) + " mi</b> &middot; <b>" + fmt(el) + " ft</b> &middot; " + (Math.abs(grade) < 1 ? "level" : (grade > 0 ? "uphill " : "downhill ") + Math.abs(grade).toFixed(0) + "%");
     }
     svg.addEventListener("pointermove", at); svg.addEventListener("pointerdown", at);
+    return box;
+  }
+
+  /* ---------- route map (Leaflet is fetched only when the map is about to be seen) ---------- */
+  var leafletReady = null;
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve();
+    if (leafletReady) return leafletReady;
+    leafletReady = new Promise(function (ok, fail) {
+      var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(l);
+      var sc = document.createElement("script"); sc.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      sc.onload = ok; sc.onerror = function () { fail(new Error("map library")); }; document.head.appendChild(sc);
+    });
+    return leafletReady;
+  }
+
+  function mapBlock(p) {
+    var box = h("div");
+    box.appendChild(h("h3", null, "Route"));
+    var el = h("div", "te-map te-wait", "Loading map..."); box.appendChild(el);
+    var hint = h("p", "te-note", "Slide along the elevation graph below and the marker follows on the map."); box.appendChild(hint);
+    var marker = null, map = null, pending = null, started = false;
+    box.onMove = function (la, lo) {
+      if (!map) { pending = [la, lo]; return; }
+      marker.setLatLng([la, lo]);
+      if (!map.getBounds().contains([la, lo])) map.panTo([la, lo]);
+    };
+    function start() {
+      if (started) return; started = true;
+      loadLeaflet().then(function () {
+        el.className = "te-map"; el.textContent = "";
+        map = L.map(el, { scrollWheelZoom: false });
+        L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", {
+          maxZoom: 18, attribution: '&copy; OpenStreetMap contributors | Map style: <a href="https://www.cyclosm.org">CyclOSM</a>'
+        }).addTo(map);
+        var pts = p.map(function (q) { return [q[2], q[3]]; });
+        var line = L.polyline(pts, { color: "#6b4a7a", weight: 4, opacity: .9 }).addTo(map);
+        L.circleMarker(pts[0], { radius: 6, color: "#fff", weight: 2, fillColor: "#2e7d32", fillOpacity: 1 }).addTo(map).bindTooltip("Start");
+        marker = L.circleMarker(pending || pts[0], { radius: 9, color: "#fff", weight: 3, fillColor: "#e0902a", fillOpacity: 1 }).addTo(map);
+        map.fitBounds(line.getBounds(), { padding: [20, 20] });
+        if (pending) pending = null;
+      }).catch(function () { box.style.display = "none"; });
+    }
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { io.disconnect(); start(); } }, { rootMargin: "400px" });
+      io.observe(el);
+    } else start();
     return box;
   }
 
@@ -163,7 +213,7 @@
 
   function go() {
     var terrain = (typeof TERRAIN !== "undefined" && TERRAIN[id]) ? surfaceBlock(TERRAIN[id]) : null;
-    var profile = null, done = function () { if (terrain || profile) place([terrain, profile]); };
+    var profile = null, mapBox = null, done = function () { if (terrain || profile) place([terrain, mapBox, profile]); };
     if (!gpxLink) { done(); return; }
     /* try the page's own GPX link first, then the same name with a dash or dot in the solo-walk number */
     var href = gpxLink.getAttribute("href"), tries = [href];
@@ -173,7 +223,7 @@
     (function next(i) {
       if (i >= tries.length) { done(); return; }
       fetch(tries[i]).then(function (r) { if (!r.ok) throw 0; return r.text(); })
-        .then(function (t) { var p = parseGpx(t); if (!p) throw 0; profile = profileBlock(p); done(); })
+        .then(function (t) { var p = parseGpx(t); if (!p) throw 0; profile = profileBlock(p); mapBox = mapBlock(p); profile.onMove = function (la, lo) { mapBox.onMove(la, lo); }; done(); })
         .catch(function () { next(i + 1); });
     })(0);
   }
